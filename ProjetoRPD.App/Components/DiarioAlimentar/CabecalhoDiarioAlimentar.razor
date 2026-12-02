@@ -1,0 +1,41 @@
+<div class="da-header">
+    <div class="da-semana" title="@DiarioAlimentarHelper.NomesSemana[(int)Data.DayOfWeek]">
+        @for (int i = 0; i < 7; i++)
+        {
+            <div class="da-dia @(Data != default && (int)Data.DayOfWeek == i ? "ativo" : "")">
+                <span class="bolinha"></span>
+                <span>@DiarioAlimentarHelper.LetrasSemana[i]</span>
+            </div>
+        }
+    </div>
+
+    <h1 class="da-titulo">Diário Alimentar</h1>
+
+    <div class="da-data">
+        <label for="dataDiario">Data:</label>
+        @if (SomenteLeitura)
+        {
+            <span class="valor">@Data.ToString("dd/MM/yyyy")</span>
+        }
+        else
+        {
+            <input id="dataDiario" type="date" max="@DateTime.Today.ToString("yyyy-MM-dd")"
+                   value="@Data.ToString("yyyy-MM-dd")" @onchange="AlterarData" />
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public DateTime Data { get; set; }
+    [Parameter] public EventCallback<DateTime> DataChanged { get; set; }
+    [Parameter] public bool SomenteLeitura { get; set; }
+
+    private async Task AlterarData(ChangeEventArgs e)
+    {
+        if (DateTime.TryParse(e.Value?.ToString(), out var novaData))
+        {
+            Data = novaData;
+            await DataChanged.InvokeAsync(novaData);
+        }
+    }
+}

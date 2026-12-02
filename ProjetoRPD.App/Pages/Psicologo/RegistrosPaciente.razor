@@ -1,0 +1,337 @@
+﻿@page "/paciente/{IdPaciente:int}/registros"
+
+@inject HttpClient Http
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@using ProjetoRPD.Shared.Model
+@using ProjetoRPD.Shared.Model.RegistroRPD
+@using static ProjetoRPD.Shared.Model.Enums.EnumsSistema
+@using System.Net.Http.Json
+@using System.Net.Http.Headers
+@using System.Reflection
+@using System.ComponentModel.DataAnnotations
+
+<PageTitle>Diário do Paciente - Conscientia</PageTitle>
+
+<div class="auth-page rpd-pagina" style="align-items: flex-start; padding-top: 2rem; padding-bottom: 3rem;">
+    <div class="auth-card rpd-card">
+
+        <div class="rpd-topo">
+            <div class="rpd-topo-titulo">
+                <button class="rpd-voltar" @onclick="Voltar" title="Voltar para o Dashboard" aria-label="Voltar para o Dashboard">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="19" y1="12" x2="5" y2="12"></line>
+                        <polyline points="12 19 5 12 12 5"></polyline>
+                    </svg>
+                </button>
+                <div>
+                    <h1>Registros do Paciente</h1>
+                    <p>Análise e acompanhamento de pensamentos.</p>
+                </div>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensagemErro))
+        {
+            <div class="auth-alert">@mensagemErro</div>
+        }
+
+        @if (!carregando && todosRegistros.Any())
+        {
+            <div class="rpd-filtros">
+                <div class="rpd-filtro texto">
+                    <label for="filtroTexto">Palavra-chave na situação</label>
+                    <input id="filtroTexto" type="text" class="input" placeholder="Ex: ansiedade, trabalho..." @bind="FiltroTexto" @bind:event="oninput" />
+                </div>
+                <div class="rpd-filtro">
+                    <label for="filtroData">Data do registro</label>
+                    <input id="filtroData" type="date" class="input" @bind="FiltroData" />
+                </div>
+                <div class="rpd-filtro">
+                    <label for="filtroEmocao">Emoção principal</label>
+                    <select id="filtroEmocao" class="input" @bind="FiltroEmocao">
+                        <option value="">Todas</option>
+                        @foreach (var emocao in Enum.GetValues(typeof(EmocaoEnum)).Cast<EmocaoEnum>())
+                        {
+                            <option value="@emocao">@ObterNomeDisplay(emocao)</option>
+                        }
+                    </select>
+                </div>
+                <div>
+                    <button type="button" class="rpd-btn-limpar" @onclick="LimparFiltros">Limpar</button>
+                </div>
+            </div>
+        }
+
+        @if (carregando)
+        {
+            <div class="rpd-carregando">
+                <span class="spinner" aria-hidden="true"></span>
+            </div>
+        }
+        else if (registrosPaginados != null && registrosPaginados.Any())
+        {
+            <div class="rpd-lista">
+                @foreach (var registro in registrosPaginados)
+                {
+                    bool isExpandido = registroExpandidoId == registro.IdRegistro;
+
+                    <div class="rpd-item @(isExpandido ? "aberto" : "") @(registro.PrecisaAjudaConsulta ? "alerta" : "")">
+
+                        <div class="rpd-item-cabecalho" @onclick="() => AlternarCard(registro.IdRegistro)">
+                            <div class="rpd-item-topo">
+                                <div class="rpd-tags">
+                                    <span class="rpd-badge">@ObterNomeDisplay(registro.Emocao)</span>
+                                    @if (registro.PrecisaAjudaConsulta)
+                                    {
+                                        <span class="rpd-badge-alerta">Discutir em Sessão</span>
+                                    }
+                                </div>
+                                <div class="rpd-item-meta">
+                                    <span class="rpd-data">
+                                        @(registro.DataRegistro != default ? registro.DataRegistro.ToString("dd/MM/yyyy HH:mm") : "")
+                                    </span>
+                                    <svg class="rpd-seta" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6f8f7a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <polyline points="6 9 12 15 18 9"></polyline>
+                                    </svg>
+                                </div>
+                            </div>
+
+                            @if (!isExpandido)
+                            {
+                                <p class="rpd-resumo">"@registro.PensamentoAutomatico"</p>
+                            }
+                        </div>
+
+                        @if (isExpandido)
+                        {
+                            <div class="rpd-item-corpo">
+
+                                <div class="rpd-bloco">
+                                    <h4>1. Situação</h4>
+                                    <p>@registro.Situacao</p>
+                                </div>
+
+                                <div class="rpd-bloco caixa">
+                                    <h4>2. Emoção: @ObterNomeDisplay(registro.Emocao)</h4>
+                                    <div class="rpd-barra">
+                                        <div style="width: @(registro.IntensidadeEmocao)%;"></div>
+                                    </div>
+                                    <p class="rpd-barra-legenda">Intensidade: @registro.IntensidadeEmocao%</p>
+                                </div>
+
+                                <div class="rpd-bloco">
+                                    <h4>3. Pensamento Automático</h4>
+                                    <p>"@registro.PensamentoAutomatico"</p>
+
+                                    <h4>Comportamento</h4>
+                                    <p>@registro.Comportamento</p>
+                                </div>
+
+                                <div class="rpd-evidencias">
+                                    <div class="rpd-bloco favor">
+                                        <h4>Evidências a Favor</h4>
+                                        <p>@registro.EvidenciasApoiam</p>
+                                    </div>
+                                    <div class="rpd-bloco contra">
+                                        <h4>Evidências Contra</h4>
+                                        <p>@registro.EvidenciasContradizem</p>
+                                    </div>
+                                </div>
+
+                                <div class="rpd-bloco verde">
+                                    <h4>5. Pensamento Alternativo</h4>
+                                    <p>"@registro.PensamentoAlternativo"</p>
+
+                                    <div class="rpd-barra" style="margin-top: 1rem;">
+                                        <div style="width: @(registro.IntensidadeReavaliacao)%;"></div>
+                                    </div>
+                                    <p class="rpd-barra-legenda">Nova intensidade: @registro.IntensidadeReavaliacao%</p>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+
+            @if (totalPaginas > 1)
+            {
+                <div class="rpd-paginacao">
+                    <button type="button" disabled="@(paginaAtual == 1)" @onclick="PaginaAnterior">&larr; Anterior</button>
+                    <span class="info">Página @paginaAtual de @totalPaginas</span>
+                    <button type="button" disabled="@(paginaAtual == totalPaginas)" @onclick="ProximaPagina">Próxima &rarr;</button>
+                </div>
+            }
+        }
+        else if (!carregando)
+        {
+            <div class="rpd-vazio">
+                <p>@(todosRegistros.Any() ? "Nenhum registro encontrado com estes filtros." : "Nenhum registro encontrado para este paciente.")</p>
+                @if (todosRegistros.Any())
+                {
+                    <button type="button" @onclick="LimparFiltros">Limpar Filtros</button>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int IdPaciente { get; set; }
+
+    private bool carregando = true;
+    private string mensagemErro = "";
+
+    private List<RegistroRpdModel> todosRegistros = new();
+    private List<RegistroRpdModel> registrosFiltrados = new();
+    private List<RegistroRpdModel> registrosPaginados = new();
+
+    private string _filtroTexto = "";
+    private string FiltroTexto
+    {
+        get => _filtroTexto;
+        set { _filtroTexto = value; AplicarFiltros(); }
+    }
+
+    private DateTime? _filtroData = null;
+    private DateTime? FiltroData
+    {
+        get => _filtroData;
+        set { _filtroData = value; AplicarFiltros(); }
+    }
+
+    private EmocaoEnum? _filtroEmocao = null;
+    private EmocaoEnum? FiltroEmocao
+    {
+        get => _filtroEmocao;
+        set { _filtroEmocao = value; AplicarFiltros(); }
+    }
+
+    private int paginaAtual = 1;
+    private int itensPorPagina = 10;
+    private int totalPaginas = 1;
+    private int? registroExpandidoId = null;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await CarregarRegistrosDoPaciente();
+        }
+    }
+
+    private async Task CarregarRegistrosDoPaciente()
+    {
+        carregando = true;
+        var token = await JS.InvokeAsync<string>("localStorage.getItem", "authToken");
+
+        if (string.IsNullOrEmpty(token))
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        try
+        {
+            Http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var response = await Http.GetAsync($"api/RegistroRpd/paciente/{IdPaciente}");
+
+            if (response.IsSuccessStatusCode)
+            {
+                var resultado = await response.Content.ReadFromJsonAsync<List<RegistroRpdModel>>();
+                if (resultado != null)
+                {
+                    todosRegistros = resultado.OrderByDescending(r => r.DataRegistro).ToList();
+                    AplicarFiltros();
+                }
+            }
+            else
+            {
+                mensagemErro = "Não foi possível carregar os registros deste paciente.";
+            }
+        }
+        catch (Exception)
+        {
+            mensagemErro = "Erro ao conectar com o servidor.";
+        }
+        finally
+        {
+            carregando = false;
+            StateHasChanged();
+        }
+    }
+
+    private void AplicarFiltros()
+    {
+        registroExpandidoId = null;
+        var query = todosRegistros.AsEnumerable();
+
+        if (!string.IsNullOrWhiteSpace(FiltroTexto))
+            query = query.Where(r => r.Situacao != null && r.Situacao.Contains(FiltroTexto, StringComparison.OrdinalIgnoreCase));
+
+        if (FiltroData.HasValue)
+            query = query.Where(r => r.DataRegistro.Date == FiltroData.Value.Date);
+
+        if (FiltroEmocao.HasValue)
+            query = query.Where(r => r.Emocao == FiltroEmocao.Value);
+
+        registrosFiltrados = query.ToList();
+
+        totalPaginas = (int)Math.Ceiling(registrosFiltrados.Count / (double)itensPorPagina);
+        if (totalPaginas == 0) totalPaginas = 1;
+
+        paginaAtual = 1;
+        AtualizarPagina();
+    }
+
+    private void LimparFiltros()
+    {
+        _filtroTexto = "";
+        _filtroData = null;
+        _filtroEmocao = null;
+        AplicarFiltros();
+    }
+
+    private void AtualizarPagina()
+    {
+        registrosPaginados = registrosFiltrados.Skip((paginaAtual - 1) * itensPorPagina).Take(itensPorPagina).ToList();
+    }
+
+    private void PaginaAnterior()
+    {
+        if (paginaAtual > 1)
+        {
+            registroExpandidoId = null;
+            paginaAtual--;
+            AtualizarPagina();
+        }
+    }
+
+    private void ProximaPagina()
+    {
+        if (paginaAtual < totalPaginas)
+        {
+            registroExpandidoId = null;
+            paginaAtual++;
+            AtualizarPagina();
+        }
+    }
+
+    private void AlternarCard(int id)
+    {
+        if (registroExpandidoId == id) registroExpandidoId = null;
+        else registroExpandidoId = id;
+    }
+
+    private string ObterNomeDisplay(Enum valorEnum)
+    {
+        var field = valorEnum.GetType().GetField(valorEnum.ToString());
+        if (field == null) return valorEnum.ToString();
+
+        var attribute = (DisplayAttribute)Attribute.GetCustomAttribute(field, typeof(DisplayAttribute));
+        return attribute == null ? valorEnum.ToString() : attribute.Name;
+    }
+
+    private void Voltar() => Navigation.NavigateTo("/psicologo");
+}

@@ -1,0 +1,193 @@
+@using ProjetoRPD.Shared.Model.DiarioAlimentar
+@using ProjetoRPD.Shared.Model.Enums
+@using static ProjetoRPD.Shared.Model.Enums.EnumsSistema
+
+<div class="da-tabela @(SomenteLeitura ? "" : "edicao")">
+
+    <div class="da-grid da-cabecalho-colunas">
+        <div class="da-th">Horário</div>
+        <div class="da-th">O que comi</div>
+        <div class="da-th">Fome<br />ao começar</div>
+        <div class="da-th">Saciedade<br />ao terminar</div>
+        <div class="da-th">Como estava me sentindo? (Emoção)</div>
+        <div class="da-th">Qual é o tipo de fome que senti?</div>
+        <div class="da-th">Como me senti após a refeição?</div>
+        @if (!SomenteLeitura)
+        {
+            <div class="da-th vazio"></div>
+        }
+    </div>
+
+    @foreach (var refeicao in Refeicoes)
+    {
+        var r = refeicao;
+        <div class="da-grid da-linha" @key="r">
+            <div class="da-td @(Invalido(!r.Horario.HasValue))">
+                <span class="rotulo-mobile">Horário</span>
+                @if (SomenteLeitura)
+                {
+                    <span class="da-horario">@DiarioAlimentarHelper.FormatarHora(r.Horario)</span>
+                }
+                else
+                {
+                    <input type="time" value="@DiarioAlimentarHelper.FormatarHora(r.Horario)" @onchange="e => AlterarHorario(r, e)" />
+                }
+            </div>
+
+            <div class="da-td largo @(Invalido(string.IsNullOrWhiteSpace(r.OQueComi)))">
+                <span class="rotulo-mobile">O que comi</span>
+                @if (SomenteLeitura)
+                {
+                    <span style="white-space: pre-line;">@r.OQueComi</span>
+                }
+                else
+                {
+                    <textarea placeholder="Ex: arroz, feijão, salada..." @bind="r.OQueComi" @bind:event="oninput"></textarea>
+                }
+            </div>
+
+            <div class="da-td escala @(Invalido(!r.FomeInicio.HasValue))">
+                <span class="rotulo-mobile">Fome ao começar</span>
+                <div class="da-escala">
+                    <span class="numero" style="background: @DiarioAlimentarHelper.CorEscala(r.FomeInicio); color: @DiarioAlimentarHelper.CorTextoEscala(r.FomeInicio);">@(r.FomeInicio?.ToString() ?? "–")</span>
+                    @if (!SomenteLeitura)
+                    {
+                        <input type="range" min="1" max="10" step="1" @bind="r.FomeInicio" @bind:event="oninput" />
+                    }
+                    <span class="descricao">@DiarioAlimentarHelper.DescricaoEscala(r.FomeInicio)</span>
+                </div>
+            </div>
+
+            <div class="da-td escala @(Invalido(!r.SaciedadeFim.HasValue))">
+                <span class="rotulo-mobile">Saciedade ao terminar</span>
+                <div class="da-escala">
+                    <span class="numero" style="background: @DiarioAlimentarHelper.CorEscala(r.SaciedadeFim); color: @DiarioAlimentarHelper.CorTextoEscala(r.SaciedadeFim);">@(r.SaciedadeFim?.ToString() ?? "–")</span>
+                    @if (!SomenteLeitura)
+                    {
+                        <input type="range" min="1" max="10" step="1" @bind="r.SaciedadeFim" @bind:event="oninput" />
+                    }
+                    <span class="descricao">@DiarioAlimentarHelper.DescricaoEscala(r.SaciedadeFim)</span>
+                </div>
+            </div>
+
+            <div class="da-td emocao @(Invalido((int)r.Emocao == 0))">
+                <span class="rotulo-mobile">Como estava me sentindo?</span>
+                @if (SomenteLeitura)
+                {
+                    <span class="da-tag">@r.Emocao.ObterNomeDisplay()</span>
+                }
+                else
+                {
+                    <select @bind="r.Emocao">
+                        <option value="0">Selecione...</option>
+                        @foreach (var emocao in Enum.GetValues<EmocaoEnum>())
+                        {
+                            <option value="@emocao">@emocao.ObterNomeDisplay()</option>
+                        }
+                    </select>
+                }
+            </div>
+
+            <div class="da-td tipo-fome @(Invalido((int)r.TipoFome == 0))">
+                <span class="rotulo-mobile">Tipo de fome</span>
+                @if (SomenteLeitura)
+                {
+                    <span class="da-tag" title="@r.TipoFome.ObterDescricaoDisplay()">@r.TipoFome.ObterNomeDisplay()</span>
+                }
+                else
+                {
+                    <select @bind="r.TipoFome" title="@((int)r.TipoFome == 0 ? "" : r.TipoFome.ObterDescricaoDisplay())">
+                        <option value="0">Selecione...</option>
+                        @foreach (var tipo in Enum.GetValues<TipoFomeEnum>())
+                        {
+                            <option value="@tipo" title="@tipo.ObterDescricaoDisplay()">@tipo.ObterNomeDisplay()</option>
+                        }
+                    </select>
+                    @if ((int)r.TipoFome != 0)
+                    {
+                        <span class="da-tipo-descricao">@r.TipoFome.ObterDescricaoDisplay()</span>
+                    }
+                }
+            </div>
+
+            <div class="da-td largo @(Invalido(string.IsNullOrWhiteSpace(r.SentimentoApos)))">
+                <span class="rotulo-mobile">Como me senti após a refeição?</span>
+                @if (SomenteLeitura)
+                {
+                    <span style="white-space: pre-line;">@r.SentimentoApos</span>
+                }
+                else
+                {
+                    <textarea placeholder="Ex: satisfeito, culpado, leve..." @bind="r.SentimentoApos" @bind:event="oninput"></textarea>
+                }
+            </div>
+
+            @if (!SomenteLeitura)
+            {
+                <div class="da-remover">
+                    <button type="button" title="Remover refeição" aria-label="Remover refeição" @onclick="() => Remover(r)">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 6h18"></path>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                        <span class="texto-mobile">Remover refeição</span>
+                    </button>
+                </div>
+            }
+        </div>
+    }
+
+    @if (!SomenteLeitura)
+    {
+        <button type="button" class="da-adicionar" @onclick="Adicionar">+ Adicionar refeição</button>
+    }
+
+    <details class="da-legenda">
+        <summary>Ver escala da fome / saciedade e tipos de fome</summary>
+
+        <h4>Escala da fome / saciedade</h4>
+        <div class="da-escala-legenda">
+            @foreach (var item in DiarioAlimentarHelper.EscalaFome)
+            {
+                <div class="item">
+                    <span class="numero" style="background: @item.Cor; color: @item.CorTexto;">@item.Valor</span>
+                    <span class="texto">@item.Descricao</span>
+                </div>
+            }
+        </div>
+
+        <h4>Tipos de fome</h4>
+        <div class="da-tipos-legenda">
+            @foreach (var tipo in Enum.GetValues<TipoFomeEnum>())
+            {
+                <div class="item">
+                    <strong>@tipo.ObterNomeDisplay()</strong>
+                    <span>@tipo.ObterDescricaoDisplay()</span>
+                </div>
+            }
+        </div>
+    </details>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public List<CriarRefeicaoDiarioModel> Refeicoes { get; set; } = new();
+    [Parameter] public bool SomenteLeitura { get; set; }
+    [Parameter] public bool MostrarErros { get; set; }
+
+    private string Invalido(bool condicao) => MostrarErros && condicao ? "invalido" : "";
+
+    private void AlterarHorario(CriarRefeicaoDiarioModel refeicao, ChangeEventArgs e)
+    {
+        refeicao.Horario = TimeSpan.TryParse(e.Value?.ToString(), out var horario) ? horario : null;
+    }
+
+    private void Adicionar()
+    {
+        Refeicoes.Add(DiarioAlimentarHelper.NovaRefeicao());
+    }
+
+    private void Remover(CriarRefeicaoDiarioModel refeicao)
+    {
+        Refeicoes.Remove(refeicao);
+    }
+}

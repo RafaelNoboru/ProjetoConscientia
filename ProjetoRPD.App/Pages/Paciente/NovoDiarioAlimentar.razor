@@ -1,0 +1,187 @@
+@page "/novo-diario-alimentar"
+@page "/diario-alimentar/{IdDiario:int}"
+@inject HttpClient Http
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@using ProjetoRPD.Shared.Model.DiarioAlimentar
+@using System.Net.Http.Headers
+@using System.Text.Json
+
+<PageTitle>Conscientia - @(EhEdicao ? "Editar" : "Novo") Diário Alimentar</PageTitle>
+
+<div class="auth-page da-pagina" style="align-items: flex-start; padding-top: 2rem; padding-bottom: 2rem;">
+    <div class="auth-card da-card">
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; gap: 1rem;">
+            <p style="margin: 0; font-size: 0.9rem; color: #8a7268; min-width: 0;">
+                @(EhEdicao ? "Edite as refeições deste dia." : "Registre cada refeição do dia, como na sua folha de diário.")
+            </p>
+            <button type="button" @onclick="Voltar"
+                    style="background: #f7f6f1; border: 1px solid #e2ded3; color: #55605a; padding: 8px 16px; border-radius: 12px; cursor: pointer; font-weight: 600; flex-shrink: 0;">
+                Cancelar
+            </button>
+        </div>
+
+        @if (carregandoDiario)
+        {
+            <div style="text-align: center; padding: 3rem 0;">
+                <span class="spinner" aria-hidden="true" style="border-top-color: #e0844a; width: 32px; height: 32px; display: inline-block;"></span>
+            </div>
+        }
+        else
+        {
+            <CabecalhoDiarioAlimentar @bind-Data="model.DataDiario" />
+
+            @if (!string.IsNullOrEmpty(mensagemErro))
+            {
+                <div class="auth-alert">@mensagemErro</div>
+            }
+
+            <TabelaDiarioAlimentar Refeicoes="model.Refeicoes" MostrarErros="tentouSalvar" />
+
+            <div class="da-acoes-salvar">
+                <button type="button" class="btn-laranja" disabled="@salvando" @onclick="Salvar">
+                    @if (salvando)
+                    {
+                        <span class="spinner" aria-hidden="true"></span>
+                        <span>Salvando...</span>
+                    }
+                    else
+                    {
+                        <span>@(EhEdicao ? "Salvar Alterações" : "Salvar Diário Alimentar")</span>
+                    }
+                </button>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public int? IdDiario { get; set; }
+
+    private bool EhEdicao => IdDiario.HasValue;
+
+    private CriarDiarioAlimentarModel model = new();
+    private bool carregandoDiario;
+    private bool salvando;
+    private bool tentouSalvar;
+    private string mensagemErro = "";
+
+    protected override void OnInitialized()
+    {
+        if (!EhEdicao)
+        {
+            model.DataDiario = DateTime.Today;
+            model.Refeicoes.Add(DiarioAlimentarHelper.NovaRefeicao());
+        }
+        else
+        {
+            carregandoDiario = true;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        var token = await JS.InvokeAsync<string>("localStorage.getItem", "authToken");
+        if (string.IsNullOrEmpty(token))
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+        Http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        if (EhEdicao)
+            await CarregarDiario();
+    }
+
+    private async Task CarregarDiario()
+    {
+        try
+        {
+            var diarios = await Http.GetFromJsonAsync<List<DiarioAlimentarModel>>("api/DiarioAlimentar/meus-diarios");
+            var diario = diarios?.FirstOrDefault(d => d.IdDiario == IdDiario);
+
+            if (diario == null)
+            {
+                mensagemErro = "Diário alimentar não encontrado.";
+                model = new CriarDiarioAlimentarModel { DataDiario = DateTime.Today };
+            }
+            else
+            {
+                model = DiarioAlimentarHelper.ParaEdicao(diario);
+            }
+        }
+        catch (Exception)
+        {
+            mensagemErro = "Não foi possível carregar o diário.";
+        }
+        finally
+        {
+            carregandoDiario = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task Salvar()
+    {
+        tentouSalvar = true;
+        mensagemErro = DiarioAlimentarHelper.Validar(model) ?? "";
+        if (!string.IsNullOrEmpty(mensagemErro)) return;
+
+        salvando = true;
+        try
+        {
+            var token = await JS.InvokeAsync<string>("localStorage.getItem", "authToken");
+            if (string.IsNullOrEmpty(token))
+            {
+                Navigation.NavigateTo("/login");
+                return;
+            }
+            Http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var response = EhEdicao
+                ? await Http.PutAsJsonAsync($"api/DiarioAlimentar/{IdDiario}", model)
+                : await Http.PostAsJsonAsync("api/DiarioAlimentar/novo-diario", model);
+
+            if (response.IsSuccessStatusCode)
+            {
+                Navigation.NavigateTo("/meus-diarios-alimentares");
+            }
+            else
+            {
+                mensagemErro = await LerErro(response) ?? "Não foi possível salvar o diário. Verifique os dados e tente novamente.";
+            }
+        }
+        catch (Exception)
+        {
+            mensagemErro = "Não foi possível conectar ao servidor.";
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+
+    private static async Task<string?> LerErro(HttpResponseMessage response)
+    {
+        try
+        {
+            var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+            if (json.TryGetProperty("erro", out var erro))
+                return erro.GetString();
+
+            if (json.TryGetProperty("errors", out var erros))
+                return erros.EnumerateObject().SelectMany(c => c.Value.EnumerateArray()).Select(m => m.GetString()).FirstOrDefault();
+
+            return null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private void Voltar() => Navigation.NavigateTo(EhEdicao ? "/meus-diarios-alimentares" : "/paciente");
+}

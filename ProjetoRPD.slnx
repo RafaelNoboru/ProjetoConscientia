@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="ProjetoRPD.Api/ProjetoRPD.Api.csproj" />
+  <Project Path="ProjetoRPD.App/ProjetoRPD.App.csproj" />
+  <Project Path="ProjetoRPD.Shared/ProjetoRPD.Shared.csproj" />
+  <Project Path="ProjetoRPD.Tests/ProjetoRPD.Tests.csproj" Id="c7481dbc-c54b-4fe6-ae85-d95a29e72f3b" />
+</Solution>

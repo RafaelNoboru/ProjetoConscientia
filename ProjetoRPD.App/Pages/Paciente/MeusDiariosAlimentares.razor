@@ -1,0 +1,33 @@
+@page "/meus-diarios-alimentares"
+@inject NavigationManager Navigation
+
+<PageTitle>Meus Diários Alimentares - Conscientia</PageTitle>
+
+<div class="auth-page da-pagina" style="align-items: flex-start; padding-top: 2rem; padding-bottom: 3rem;">
+    <div class="auth-card da-card">
+
+        <div class="da-topo">
+            <div class="da-topo-titulo">
+                <button class="da-voltar" @onclick="Voltar" title="Voltar para a Home" aria-label="Voltar para a Home">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="19" y1="12" x2="5" y2="12"></line>
+                        <polyline points="12 19 5 12 12 5"></polyline>
+                    </svg>
+                </button>
+                <div style="text-align: left; min-width: 0;">
+                    <h1>Meus Diários Alimentares</h1>
+                    <p>Histórico das suas refeições e sensações.</p>
+                </div>
+            </div>
+            <button class="btn-laranja" @onclick="NovoDiario">+ Novo Diário</button>
+        </div>
+
+        <ListaDiariosAlimentares UrlApi="api/DiarioAlimentar/meus-diarios" PodeEditar="true"
+                                 MensagemVazio="Você ainda não registrou nenhum diário alimentar." />
+    </div>
+</div>
+
+@code {
+    private void Voltar() => Navigation.NavigateTo("/paciente");
+    private void NovoDiario() => Navigation.NavigateTo("/novo-diario-alimentar");
+}

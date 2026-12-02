@@ -1,0 +1,94 @@
+@page "/paciente"
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Conscientia - Meu Diário</PageTitle>
+
+<div class="auth-page">
+    <div class="auth-card" style="max-width: 600px; width: 100%;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1.5rem; gap: 1rem;">
+            <div class="auth-brand" style="text-align: left; margin: 0; min-width: 0;">
+                <div class="auth-logo" style="margin: 0 0 12px 0;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
+                         stroke-linejoin="round">
+                        <path d="M12 21s-7-4.35-9.33-8.5A5.5 5.5 0 0 1 12 6.5a5.5 5.5 0 0 1 9.33 6C19 16.65 12 21 12 21z" />
+                    </svg>
+                </div>
+                <h1 style="overflow-wrap: anywhere;">Olá, @nomeUsuario!</h1>
+                <p>Como você está se sentindo hoje?</p>
+            </div>
+            <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0;">
+                <button @onclick="IrParaAlterarSenha" style="background: transparent; border: none; color: #a8b0aa; font-weight: 600; cursor: pointer; padding: 4px 0;">
+                    Alterar Senha
+                </button>
+                <button @onclick="FazerLogout" style="background: transparent; border: none; color: red; font-weight: 600; cursor: pointer; text-decoration: underline; padding: 4px 0;">
+                    Sair
+                </button>
+            </div>
+        </div>
+
+        <div class="home-secao">
+            <h3>Registro de Pensamentos (RPD)</h3>
+            <div class="home-botoes">
+                <button class="btn-primary" @onclick="NovoRegistro">
+                    + Novo Registro
+                </button>
+                <button class="btn-contorno-verde" @onclick="IrParaTodosOsRegistros">
+                    Meus Registros RPD
+                </button>
+            </div>
+        </div>
+
+        <div class="home-secao">
+            <h3>Diário Alimentar</h3>
+            <div class="home-botoes">
+                <button class="btn-laranja" @onclick="NovoDiarioAlimentar">
+                    + Diário Alimentar
+                </button>
+                <button class="btn-contorno-laranja" @onclick="IrParaDiariosAlimentares">
+                    Meus Diários Alimentares
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string nomeUsuario = "Visitante";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        var token = await JS.InvokeAsync<string>("localStorage.getItem", "authToken");
+        if (string.IsNullOrEmpty(token))
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        var nomeSalvo = await JS.InvokeAsync<string>("localStorage.getItem", "nomeUsuario");
+        if (!string.IsNullOrEmpty(nomeSalvo))
+        {
+            nomeUsuario = nomeSalvo.Split(' ')[0];
+            StateHasChanged();
+        }
+    }
+
+    private async Task FazerLogout()
+    {
+        await JS.InvokeVoidAsync("localStorage.removeItem", "authToken");
+        await JS.InvokeVoidAsync("localStorage.removeItem", "nomeUsuario");
+        Navigation.NavigateTo("/login");
+    }
+
+    private void NovoRegistro() => Navigation.NavigateTo("/novo-registro");
+
+    private void IrParaTodosOsRegistros() => Navigation.NavigateTo("/meus-registros");
+
+    private void NovoDiarioAlimentar() => Navigation.NavigateTo("/novo-diario-alimentar");
+
+    private void IrParaDiariosAlimentares() => Navigation.NavigateTo("/meus-diarios-alimentares");
+
+    private void IrParaAlterarSenha() => Navigation.NavigateTo("/alterar-senha");
+}

@@ -1,0 +1,33 @@
+@page "/paciente/{IdPaciente:int}/diario-alimentar"
+@inject NavigationManager Navigation
+
+<PageTitle>Diário Alimentar do Paciente - Conscientia</PageTitle>
+
+<div class="auth-page da-pagina" style="align-items: flex-start; padding-top: 2rem; padding-bottom: 3rem;">
+    <div class="auth-card da-card">
+
+        <div class="da-topo">
+            <div class="da-topo-titulo">
+                <button class="da-voltar" @onclick="Voltar" title="Voltar para o Dashboard" aria-label="Voltar para o Dashboard">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="19" y1="12" x2="5" y2="12"></line>
+                        <polyline points="12 19 5 12 12 5"></polyline>
+                    </svg>
+                </button>
+                <div style="text-align: left; min-width: 0;">
+                    <h1>Diário Alimentar do Paciente</h1>
+                    <p>Acompanhamento das refeições, fome, saciedade e emoções.</p>
+                </div>
+            </div>
+        </div>
+
+        <ListaDiariosAlimentares UrlApi="@($"api/DiarioAlimentar/paciente/{IdPaciente}")" PodeEditar="false"
+                                 MensagemVazio="Nenhum diário alimentar registrado por este paciente." />
+    </div>
+</div>
+
+@code {
+    [Parameter] public int IdPaciente { get; set; }
+
+    private void Voltar() => Navigation.NavigateTo("/psicologo");
+}

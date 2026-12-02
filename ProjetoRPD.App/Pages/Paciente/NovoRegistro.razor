@@ -1,0 +1,193 @@
+@page "/novo-registro"
+@inject HttpClient Http
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@using ProjetoRPD.Shared.Model.RegistroRPD
+@using static ProjetoRPD.Shared.Model.Enums.EnumsSistema
+@using System.Net.Http.Headers
+@using System.ComponentModel.DataAnnotations
+@using System.Reflection
+
+<PageTitle>Conscientia - Novo Registro RPD</PageTitle>
+
+<div class="auth-page rpd-pagina" style="align-items: flex-start; padding-top: 2rem; padding-bottom: 2rem;">
+    <div class="auth-card rpd-card">
+        <div class="rpd-topo com-linha">
+            <div class="rpd-topo-titulo">
+                <div>
+                    <h1>Novo Registro</h1>
+                    <p>Preencha seu RPD passo a passo.</p>
+                </div>
+            </div>
+            <button type="button" class="rpd-btn-secundario" @onclick="Voltar">
+                Cancelar
+            </button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensagemErro))
+        {
+            <div class="auth-alert">@mensagemErro</div>
+        }
+
+        <EditForm Model="model" OnValidSubmit="SalvarRegistro">
+            <DataAnnotationsValidator />
+
+            <div class="rpd-secao">
+                <h3>1. O que aconteceu?</h3>
+                <div class="rpd-campo">
+                    <label for="situacao">Situação (Onde você estava? O que estava fazendo?)</label>
+                    <InputTextArea id="situacao" class="input rpd-textarea" @bind-Value="model.Situacao" placeholder="Descreva a situação de forma objetiva." />
+                    <ValidationMessage For="@(() => model.Situacao)" class="rpd-erro" />
+                </div>
+            </div>
+
+            <div class="rpd-secao caixa">
+                <h3>2. Como você se sentiu?</h3>
+                <div class="rpd-campo">
+                    <label>Selecione a emoção principal</label>
+                    <div class="rpd-emocoes">
+                        @foreach (var emocao in Enum.GetValues(typeof(EmocaoEnum)).Cast<EmocaoEnum>())
+                        {
+                            <button type="button" class="rpd-chip @(model.Emocao == emocao ? "ativo" : "")" @onclick="() => SelecionarEmocao(emocao)">
+                                @ObterNomeDisplay(emocao)
+                            </button>
+                        }
+                    </div>
+                    <ValidationMessage For="@(() => model.Emocao)" class="rpd-erro" />
+                </div>
+                <div class="rpd-intensidade">
+                    <label for="intensidade">Intensidade da emoção <span class="valor">@model.IntensidadeEmocao%</span></label>
+                    <input id="intensidade" type="range" class="rpd-range" min="0" max="100" step="5" @bind="model.IntensidadeEmocao" @bind:event="oninput" />
+                </div>
+            </div>
+
+            <div class="rpd-secao">
+                <h3>3. Pensamentos e Reações</h3>
+                <div class="rpd-campo">
+                    <label for="pensamento">Pensamento Automático (O que passou pela sua cabeça?)</label>
+                    <InputTextArea id="pensamento" class="input rpd-textarea" @bind-Value="model.PensamentoAutomatico" />
+                    <ValidationMessage For="@(() => model.PensamentoAutomatico)" class="rpd-erro" />
+                </div>
+                <div class="rpd-campo">
+                    <label for="comportamento">Comportamento (O que você fez em seguida?)</label>
+                    <InputTextArea id="comportamento" class="input rpd-textarea" @bind-Value="model.Comportamento" />
+                    <ValidationMessage For="@(() => model.Comportamento)" class="rpd-erro" />
+                </div>
+            </div>
+
+            <div class="rpd-secao">
+                <h3>4. Avaliação das Evidências</h3>
+                <div class="rpd-campo">
+                    <label for="apoiam">Evidências que APOIAM o pensamento</label>
+                    <InputTextArea id="apoiam" class="input rpd-textarea" @bind-Value="model.EvidenciasApoiam" />
+                    <ValidationMessage For="@(() => model.EvidenciasApoiam)" class="rpd-erro" />
+                </div>
+                <div class="rpd-campo">
+                    <label for="contradizem">Evidências que CONTRADIZEM o pensamento</label>
+                    <InputTextArea id="contradizem" class="input rpd-textarea" @bind-Value="model.EvidenciasContradizem" />
+                    <ValidationMessage For="@(() => model.EvidenciasContradizem)" class="rpd-erro" />
+                </div>
+            </div>
+
+            <div class="rpd-secao verde">
+                <h3>5. Reavaliação e Alternativas</h3>
+                <div class="rpd-campo">
+                    <label for="alternativo">Pensamento Alternativo (Uma forma mais realista de ver a situação)</label>
+                    <InputTextArea id="alternativo" class="input rpd-textarea" @bind-Value="model.PensamentoAlternativo" />
+                    <ValidationMessage For="@(() => model.PensamentoAlternativo)" class="rpd-erro" />
+                </div>
+                <div class="rpd-intensidade">
+                    <label for="novaIntensidade">Nova intensidade da emoção <span class="valor">@model.IntensidadeReavaliacao%</span></label>
+                    <input id="novaIntensidade" type="range" class="rpd-range" min="0" max="100" step="5" @bind="model.IntensidadeReavaliacao" @bind:event="oninput" />
+                </div>
+            </div>
+
+            <div class="rpd-checkbox">
+                <InputCheckbox id="precisaAjuda" @bind-Value="model.PrecisaAjudaConsulta" />
+                <label for="precisaAjuda">
+                    Gostaria de discutir este registro na próxima consulta com a psicóloga.
+                </label>
+            </div>
+
+            <button type="submit" class="btn-primary" style="min-height: 48px;" disabled="@carregando">
+                @if (carregando)
+                {
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>Salvando Registro...</span>
+                }
+                else
+                {
+                    <span>Salvar Registro RPD</span>
+                }
+            </button>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private CriarRegistroRpdModel model = new CriarRegistroRpdModel();
+    private bool carregando = false;
+    private string mensagemErro = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        model.IntensidadeEmocao = 50;
+        model.IntensidadeReavaliacao = 50;
+    }
+
+    private void SelecionarEmocao(EmocaoEnum emocao)
+    {
+        model.Emocao = emocao;
+    }
+
+    private async Task SalvarRegistro()
+    {
+        carregando = true;
+        mensagemErro = "";
+
+        try
+        {
+            var token = await JS.InvokeAsync<string>("localStorage.getItem", "authToken");
+
+            if (string.IsNullOrEmpty(token))
+            {
+                Navigation.NavigateTo("/login");
+                return;
+            }
+
+            Http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var response = await Http.PostAsJsonAsync("api/RegistroRpd/novo-registro", model);
+
+            if (response.IsSuccessStatusCode)
+            {
+                Navigation.NavigateTo("/meus-registros");
+            }
+            else
+            {
+                var erro = await response.Content.ReadAsStringAsync();
+                mensagemErro = "Não foi possível salvar o registro. Verifique os dados e tente novamente.";
+            }
+        }
+        catch (Exception)
+        {
+            mensagemErro = "Não foi possível conectar ao servidor.";
+        }
+        finally
+        {
+            carregando = false;
+        }
+    }
+    private string ObterNomeDisplay(Enum valorEnum)
+    {
+        var field = valorEnum.GetType().GetField(valorEnum.ToString());
+        if (field == null) return valorEnum.ToString();
+
+        var attribute = (DisplayAttribute)Attribute.GetCustomAttribute(field, typeof(DisplayAttribute));
+        return attribute == null ? valorEnum.ToString() : attribute.Name;
+    }
+    private void Voltar()
+    {
+        Navigation.NavigateTo("/paciente");
+    }
+}

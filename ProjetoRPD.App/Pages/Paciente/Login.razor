@@ -1,0 +1,135 @@
+﻿@page "/"
+@page "/login"
+@inject HttpClient Http
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@using ProjetoRPD.Shared.Model.Usuario
+@using System.Text.Json.Serialization
+
+<PageTitle>Conscientia - Meu Diário</PageTitle>
+
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="auth-brand">
+            <div class="auth-logo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 21s-7-4.35-9.33-8.5A5.5 5.5 0 0 1 12 6.5a5.5 5.5 0 0 1 9.33 6C19 16.65 12 21 12 21z" />
+                </svg>
+            </div>
+            <h1>Conscientia</h1>
+            <p>Diário de Pensamentos</p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensagemErro))
+        {
+            <div class="auth-alert">@mensagemErro</div>
+        }
+
+        <EditForm Model="loginModel" OnValidSubmit="FazerLogin">
+            <DataAnnotationsValidator />
+
+            <div class="field">
+                <label for="email">E-mail</label>
+                <InputText id="email" class="input" @bind-Value="loginModel.Email" placeholder="voce@email.com" autocomplete="username" />
+            </div>
+
+            <div class="field">
+                <label for="senha">Senha</label>
+                <InputText id="senha" type="password" class="input" @bind-Value="loginModel.Senha" placeholder="Sua senha" autocomplete="current-password" />
+            </div>
+
+            <button type="submit" class="btn-primary" disabled="@carregando">
+                @if (carregando)
+                {
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>Entrando...</span>
+                }
+                else
+                {
+                    <span>Entrar</span>
+                }
+            </button>
+        </EditForm>
+
+        <div style="text-align: center; margin-top: 1.5rem; border-top: 1px solid #e2ded3; padding-top: 1.5rem;">
+            <p class="auth-foot" style="margin-top: 0; margin-bottom: 0.8rem;">Ainda não tem uma conta?</p>
+            <button type="button" @onclick="IrParaCadastro"
+                    style="width: 100%; padding: 0.75rem; background: transparent; border: 1px solid #6f8f7a; color: #6f8f7a; border-radius: 12px; cursor: pointer; font-weight: 600; transition: all 0.2s;">
+                Criar uma conta
+            </button>
+        </div>
+
+        <p class="auth-foot">Seus registros são privados e compartilhados apenas com sua psicóloga.</p>
+    </div>
+</div>
+
+@code {
+    private UsuarioLoginModel loginModel = new UsuarioLoginModel();
+    private bool carregando = false;
+    private string mensagemErro = "";
+
+    private async Task FazerLogin()
+    {
+        carregando = true;
+        mensagemErro = "";
+
+        try
+        {
+            var response = await Http.PostAsJsonAsync("api/Usuario/login", loginModel);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var resultado = await response.Content.ReadFromJsonAsync<RespostaLoginApi>();
+
+                if (resultado != null && !string.IsNullOrEmpty(resultado.Token))
+                {
+                    await JS.InvokeVoidAsync("localStorage.setItem", "authToken", resultado.Token);
+                    var nomeParaSalvar = string.IsNullOrEmpty(resultado.Nome) ? "Usuário" : resultado.Nome;
+                    await JS.InvokeVoidAsync("localStorage.setItem", "nomeUsuario", nomeParaSalvar);
+
+                    if (resultado.Role.Equals("Psicologo"))
+                    {
+                        Navigation.NavigateTo("/psicologo", true);
+                    }
+                    else
+                    {
+                        Navigation.NavigateTo("/paciente", true);
+                    }
+                }
+            }
+            else
+            {
+                mensagemErro = "E-mail ou senha incorretos.";
+            }
+        }
+        catch (Exception)
+        {
+            mensagemErro = "Não foi possível conectar ao servidor. Verifique se a API está rodando.";
+        }
+        finally
+        {
+            carregando = false;
+        }
+    }
+
+    private void IrParaCadastro()
+    {
+        Navigation.NavigateTo("/cadastro");
+    }
+
+    private class RespostaLoginApi
+    {
+        [JsonPropertyName("mensagem")]
+        public string Mensagem { get; set; }
+
+        [JsonPropertyName("token")]
+        public string Token { get; set; }
+
+        [JsonPropertyName("nome")]
+        public string Nome { get; set; }
+
+        [JsonPropertyName("role")]
+        public string Role { get; set; }
+    }
+}

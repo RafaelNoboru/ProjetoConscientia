@@ -1,0 +1,138 @@
+### 0. Criar Usuário (Paciente)
+POST https://localhost:7136/api/Usuario
+Content-Type: application/json
+
+{
+  "nome": "Rafael",
+  "sobrenome": "Paciente",
+  "email": "paciente@teste.com",
+  "senha": "Senha@123"
+}
+
+### 1. Fazer Login (Altere a porta e os dados)
+# @name login
+POST https://localhost:7136/api/Usuario/login
+Content-Type: application/json
+
+{
+  "email": "paciente@teste.com",
+  "senha": "Senha223"
+}
+
+### 2. Criar Registro RPD
+POST https://localhost:7136/api/RegistroRpd/novo
+Content-Type: application/json
+Authorization: Bearer {{loginPaciente.response.body.$.token}}
+
+{
+  "situacao": "Meu chefe me chamou para uma reunião.",
+  "emocao": 13,
+  "intensidadeEmocao": 90,
+  "pensamentoAutomatico": "Vou ser demitido.",
+  "comportamento": "Fiquei quieto na minha mesa.",
+  "evidenciasApoiam": "Ele estava sério.",
+  "evidenciasContradizem": "Meus feedbacks foram bons.",
+  "pensamentoAlternativo": "Ele pode querer alinhar uma demanda.",
+  "intensidadeReavaliacao": 0,
+  "precisaAjudaConsulta": true
+}
+
+### 3. Listar Meus Registros RPD
+GET https://localhost:7136/api/RegistroRpd/meus-registros
+Authorization: Bearer {{loginPaciente.response.body.$.token}}
+
+### ==========================================
+### CRIAÇÃO DE USUÁRIOS (BASE DE TESTES)
+### ==========================================
+
+### 0.1 Criar Psicóloga (Admin - Perfil 1)
+POST https://localhost:7136/api/Usuario
+Content-Type: application/json
+
+{
+  "nome": "Ana",
+  "sobrenome": "Psicóloga",
+  "dataNascimento": "1985-10-20",
+  "email": "admin@teste.com",
+  "senha": "Senha123",
+  "role": 0
+}
+
+### 0.2 Criar Paciente (Comum - Perfil 2)
+POST https://localhost:7136/api/Usuario
+Content-Type: application/json
+
+{
+  "nome": "Carlos",
+  "sobrenome": "Paciente",
+  "dataNascimento": "1995-03-12",
+  "email": "paciente2@teste.com",
+  "senha": "Senha123",
+  "role": 0
+}
+
+### 1. Fazer Login como Admin (Substitua pelos dados da Psicóloga)
+# @name loginAdmin
+POST https://localhost:7136/api/Usuario/login
+Content-Type: application/json
+
+{
+  "email": "admin@teste.com",
+  "senha": "Senha123"
+}
+
+### 2. Editar Usuário (Admin)
+PUT https://localhost:7136/api/Usuario/1012
+Content-Type: application/json
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+{
+  "nome": "Mario",
+  "sobrenome": "Teste",
+  "dataNascimento": "1995-03-12",
+  "email": "paciente@teste.com"
+}
+
+### 3. Excluir Usuário (Admin)
+DELETE https://localhost:7136/api/Usuario/1010
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
+### 1.1 Login Psicóloga (Role 1)
+# @name loginPsicologa
+POST https://localhost:7136/api/Usuario/login
+Content-Type: application/json
+
+{
+  "email": "admin@teste.com",
+  "senha": "Senha123"
+}
+
+### 1.2 Login Paciente (Role 2)
+# @name loginPaciente
+POST https://localhost:7136/api/Usuario/login
+Content-Type: application/json
+
+{
+  "email": "paciente@teste.com",
+  "senha": "Senha123"
+}
+
+### ==========================================
+### 2. VISÃO DA PSICÓLOGA (Usa o Token da Psicóloga)
+### ==========================================
+
+### 2.1 Listar Todos os Pacientes
+GET https://localhost:7136/api/Usuario/pacientes
+Authorization: Bearer {{loginPsicologa.response.body.$.token}}
+
+### 2.2 Buscar Registros de um Paciente Específico
+GET https://localhost:7136/api/RegistroRpd/paciente/1012
+Authorization: Bearer {{loginPsicologa.response.body.$.token}}
+
+### ==========================================
+### 3. VISÃO DO PACIENTE (Usa o Token do Paciente)
+### ==========================================
+
+### 3.1 Buscar Meus Próprios Registros RPD
+GET https://localhost:7136/api/RegistroRpd/meus-registros
+Authorization: Bearer {{loginPaciente.response.body.$.token}}

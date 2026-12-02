@@ -1,0 +1,360 @@
+@using ProjetoRPD.Shared.Model.DiarioAlimentar
+@using ProjetoRPD.Shared.Model.Enums
+@using static ProjetoRPD.Shared.Model.Enums.EnumsSistema
+@using System.Net.Http.Headers
+@inject HttpClient Http
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+@if (!string.IsNullOrEmpty(mensagemErro))
+{
+    <div class="auth-alert">@mensagemErro</div>
+}
+@if (!string.IsNullOrEmpty(mensagemSucesso))
+{
+    <div class="auth-alert" style="color: #2f3a35; background: #eef4ee; border-color: #6f8f7a;">@mensagemSucesso</div>
+}
+
+@if (!carregando && todosDiarios.Any())
+{
+    <div class="da-filtros">
+        <div class="da-filtro texto">
+            <label for="filtroTexto">O que comi</label>
+            <input id="filtroTexto" type="text" class="input" placeholder="Ex: chocolate, salada..." @bind="FiltroTexto" @bind:event="oninput" />
+        </div>
+        <div class="da-filtro">
+            <label for="filtroData">Data</label>
+            <input id="filtroData" type="date" class="input" @bind="FiltroData" />
+        </div>
+        <div class="da-filtro">
+            <label for="filtroTipoFome">Tipo de fome</label>
+            <select id="filtroTipoFome" class="input" @bind="FiltroTipoFome">
+                <option value="">Todos</option>
+                @foreach (var tipo in Enum.GetValues<TipoFomeEnum>())
+                {
+                    <option value="@tipo">@tipo.ObterNomeDisplay()</option>
+                }
+            </select>
+        </div>
+        <div>
+            <button type="button" class="da-btn-limpar" @onclick="LimparFiltros">
+                Limpar
+            </button>
+        </div>
+    </div>
+}
+
+@if (carregando)
+{
+    <div style="text-align: center; padding: 3rem 0;">
+        <span class="spinner" aria-hidden="true" style="border-top-color: #e0844a; width: 32px; height: 32px; display: inline-block;"></span>
+        <p class="auth-foot" style="margin-top: 1rem;">Buscando diários alimentares...</p>
+    </div>
+}
+else if (diariosPaginados.Any())
+{
+    <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+        @foreach (var diario in diariosPaginados)
+        {
+            bool aberto = diarioExpandidoId == diario.IdDiario;
+            var tiposFome = diario.Refeicoes.Select(r => r.TipoFome).Distinct().ToList();
+
+            <div class="da-item @(aberto ? "aberto" : "")">
+                <div class="da-item-cabecalho" @onclick="() => AlternarCard(diario.IdDiario)">
+                    <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1;">
+                        <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;">
+                            <span style="font-family: var(--da-fonte-titulo); font-weight: 700; font-size: 1.15rem; color: #e0844a;">
+                                @diario.DataDiario.ToString("dd/MM/yyyy")
+                            </span>
+                            <span style="font-size: 0.85rem; color: #8a7268;">
+                                @DiarioAlimentarHelper.NomesSemana[(int)diario.DataDiario.DayOfWeek] · @diario.Refeicoes.Count @(diario.Refeicoes.Count == 1 ? "refeição" : "refeições")
+                            </span>
+                        </div>
+                        @if (!aberto)
+                        {
+                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                @foreach (var tipo in tiposFome)
+                                {
+                                    <span class="da-tag" title="@tipo.ObterDescricaoDisplay()">@tipo.ObterNomeDisplay()</span>
+                                }
+                            </div>
+                            <p style="margin: 0; font-size: 0.95rem; color: #5a3e36; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                @string.Join(" · ", diario.Refeicoes.OrderBy(r => r.Horario).Select(r => $"{DiarioAlimentarHelper.FormatarHora(r.Horario)} {r.OQueComi}"))
+                            </p>
+                        }
+                    </div>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e0844a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0; transform: rotate(@(aberto ? "180deg" : "0deg")); transition: transform 0.3s;">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                </div>
+
+                @if (aberto)
+                {
+                    <div class="da-item-corpo">
+                        <CabecalhoDiarioAlimentar Data="diario.DataDiario" SomenteLeitura="true" />
+                        <TabelaDiarioAlimentar Refeicoes="DiarioAlimentarHelper.ParaEdicao(diario).Refeicoes" SomenteLeitura="true" />
+
+                        @if (PodeEditar)
+                        {
+                            <div class="da-acoes-item" style="display: flex; gap: 10px; margin-top: 1.5rem; flex-wrap: wrap;">
+                                <button class="btn-laranja" style="flex: 1; min-width: 160px;" @onclick="() => Editar(diario.IdDiario)">Editar Diário</button>
+                                <button class="btn-contorno-laranja" style="flex: 1; min-width: 160px; border-color: #c2705f; color: #c2705f;" @onclick="() => ConfirmarExclusao(diario)">Excluir</button>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @if (totalPaginas > 1)
+    {
+        <div class="da-paginacao">
+            <button type="button" disabled="@(paginaAtual == 1)" @onclick="PaginaAnterior">
+                &larr; Anterior
+            </button>
+            <span class="info">Página @paginaAtual de @totalPaginas</span>
+            <button type="button" disabled="@(paginaAtual == totalPaginas)" @onclick="ProximaPagina">
+                Próxima &rarr;
+            </button>
+        </div>
+    }
+}
+else
+{
+    <div style="text-align: center; padding: 3rem 0; background: #fffaf5; border: 1px dashed #f0dccd; border-radius: 12px;">
+        <p style="color: #8a7268; font-size: 1rem; margin: 0;">
+            @(todosDiarios.Any() ? "Nenhum diário encontrado com estes filtros." : MensagemVazio)
+        </p>
+        @if (todosDiarios.Any())
+        {
+            <button @onclick="LimparFiltros" style="background: transparent; border: none; color: #e0844a; font-weight: 600; cursor: pointer; margin-top: 1rem; text-decoration: underline;">
+                Limpar Filtros
+            </button>
+        }
+    </div>
+}
+
+@if (diarioParaExcluir != null)
+{
+    <div class="da-modal-fundo">
+        <div class="da-modal" role="dialog" aria-modal="true">
+            <div style="width: 56px; height: 56px; border-radius: 50%; background: #fbeee9; color: #c2705f; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 6h18"></path>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+            </div>
+            <h3 style="margin: 0 0 12px; font-size: 1.25rem; color: #2f3a35;">Excluir Diário</h3>
+            <p style="margin: 0 0 24px; color: #55605a; font-size: 0.95rem; line-height: 1.5;">
+                Tem certeza que deseja excluir o diário de <strong>@diarioParaExcluir.DataDiario.ToString("dd/MM/yyyy")</strong>? Esta ação não pode ser desfeita.
+            </p>
+            <div style="display: flex; gap: 12px;">
+                <button @onclick="() => diarioParaExcluir = null" disabled="@excluindo" style="flex: 1; padding: 12px; background: #f7f6f1; border: 1px solid #e2ded3; color: #55605a; border-radius: 12px; font-weight: 600; cursor: pointer;">
+                    Cancelar
+                </button>
+                <button @onclick="EfetuarExclusao" disabled="@excluindo" style="flex: 1; padding: 12px; background: #c2705f; border: none; color: #fffefb; border-radius: 12px; font-weight: 600; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                    @if (excluindo)
+                    {
+                        <span class="spinner" style="width: 14px; height: 14px; border-width: 2px;"></span>
+                        <span>Excluindo...</span>
+                    }
+                    else
+                    {
+                        <span>Sim, Excluir</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string UrlApi { get; set; } = "";
+    [Parameter] public bool PodeEditar { get; set; }
+    [Parameter] public string MensagemVazio { get; set; } = "Nenhum diário alimentar registrado.";
+
+    private bool carregando = true;
+    private string mensagemErro = "";
+    private string mensagemSucesso = "";
+
+    private List<DiarioAlimentarModel> todosDiarios = new();
+    private List<DiarioAlimentarModel> diariosFiltrados = new();
+    private List<DiarioAlimentarModel> diariosPaginados = new();
+
+    private string _filtroTexto = "";
+    private string FiltroTexto
+    {
+        get => _filtroTexto;
+        set { _filtroTexto = value; AplicarFiltros(); }
+    }
+
+    private DateTime? _filtroData;
+    private DateTime? FiltroData
+    {
+        get => _filtroData;
+        set { _filtroData = value; AplicarFiltros(); }
+    }
+
+    private TipoFomeEnum? _filtroTipoFome;
+    private TipoFomeEnum? FiltroTipoFome
+    {
+        get => _filtroTipoFome;
+        set { _filtroTipoFome = value; AplicarFiltros(); }
+    }
+
+    private int paginaAtual = 1;
+    private const int itensPorPagina = 5;
+    private int totalPaginas = 1;
+    private int? diarioExpandidoId;
+
+    private DiarioAlimentarModel? diarioParaExcluir;
+    private bool excluindo;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+            await CarregarDiarios();
+    }
+
+    private async Task<bool> AplicarToken()
+    {
+        var token = await JS.InvokeAsync<string>("localStorage.getItem", "authToken");
+        if (string.IsNullOrEmpty(token))
+        {
+            Navigation.NavigateTo("/login");
+            return false;
+        }
+        Http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return true;
+    }
+
+    private async Task CarregarDiarios()
+    {
+        carregando = true;
+        if (!await AplicarToken()) return;
+
+        try
+        {
+            var response = await Http.GetAsync(UrlApi);
+            if (response.IsSuccessStatusCode)
+            {
+                var resultado = await response.Content.ReadFromJsonAsync<List<DiarioAlimentarModel>>();
+                todosDiarios = (resultado ?? new()).OrderByDescending(d => d.DataDiario).ToList();
+                AplicarFiltros();
+            }
+            else if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+            {
+                await JS.InvokeVoidAsync("localStorage.removeItem", "authToken");
+                Navigation.NavigateTo("/login");
+            }
+            else
+            {
+                mensagemErro = "Não foi possível carregar os diários alimentares.";
+            }
+        }
+        catch (Exception)
+        {
+            mensagemErro = "Erro ao conectar com o servidor.";
+        }
+        finally
+        {
+            carregando = false;
+            StateHasChanged();
+        }
+    }
+
+    private void AplicarFiltros()
+    {
+        diarioExpandidoId = null;
+        var query = todosDiarios.AsEnumerable();
+
+        if (!string.IsNullOrWhiteSpace(FiltroTexto))
+            query = query.Where(d => d.Refeicoes.Any(r => r.OQueComi != null && r.OQueComi.Contains(FiltroTexto, StringComparison.OrdinalIgnoreCase)));
+
+        if (FiltroData.HasValue)
+            query = query.Where(d => d.DataDiario.Date == FiltroData.Value.Date);
+
+        if (FiltroTipoFome.HasValue)
+            query = query.Where(d => d.Refeicoes.Any(r => r.TipoFome == FiltroTipoFome.Value));
+
+        diariosFiltrados = query.ToList();
+        totalPaginas = Math.Max(1, (int)Math.Ceiling(diariosFiltrados.Count / (double)itensPorPagina));
+        paginaAtual = 1;
+        AtualizarPagina();
+    }
+
+    private void LimparFiltros()
+    {
+        _filtroTexto = "";
+        _filtroData = null;
+        _filtroTipoFome = null;
+        AplicarFiltros();
+    }
+
+    private void AtualizarPagina() =>
+        diariosPaginados = diariosFiltrados.Skip((paginaAtual - 1) * itensPorPagina).Take(itensPorPagina).ToList();
+
+    private void PaginaAnterior()
+    {
+        if (paginaAtual <= 1) return;
+        diarioExpandidoId = null;
+        paginaAtual--;
+        AtualizarPagina();
+    }
+
+    private void ProximaPagina()
+    {
+        if (paginaAtual >= totalPaginas) return;
+        diarioExpandidoId = null;
+        paginaAtual++;
+        AtualizarPagina();
+    }
+
+    private void AlternarCard(int id)
+    {
+        diarioExpandidoId = diarioExpandidoId == id ? null : id;
+        mensagemErro = "";
+        mensagemSucesso = "";
+    }
+
+    private void Editar(int idDiario) => Navigation.NavigateTo($"/diario-alimentar/{idDiario}");
+
+    private void ConfirmarExclusao(DiarioAlimentarModel diario)
+    {
+        diarioParaExcluir = diario;
+        mensagemErro = "";
+        mensagemSucesso = "";
+    }
+
+    private async Task EfetuarExclusao()
+    {
+        if (diarioParaExcluir == null) return;
+        excluindo = true;
+
+        try
+        {
+            if (!await AplicarToken()) return;
+            var response = await Http.DeleteAsync($"api/DiarioAlimentar/{diarioParaExcluir.IdDiario}");
+            if (response.IsSuccessStatusCode)
+            {
+                mensagemSucesso = "Diário excluído com sucesso.";
+                todosDiarios.Remove(diarioParaExcluir);
+                AplicarFiltros();
+            }
+            else
+            {
+                mensagemErro = "Erro ao excluir o diário.";
+            }
+        }
+        catch (Exception)
+        {
+            mensagemErro = "Erro de conexão ao tentar excluir.";
+        }
+        finally
+        {
+            excluindo = false;
+            diarioParaExcluir = null;
+        }
+    }
+}

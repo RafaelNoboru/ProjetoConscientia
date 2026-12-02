@@ -1,0 +1,114 @@
+@page "/cadastro"
+
+@inject HttpClient Http
+@inject NavigationManager Navigation
+@using ProjetoRPD.Shared.Model.Usuario
+
+<PageTitle>Conscientia - Meu Diário</PageTitle>
+
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="auth-brand">
+            <div class="auth-logo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"
+                     stroke-linejoin="round">
+                    <path d="M12 21s-7-4.35-9.33-8.5A5.5 5.5 0 0 1 12 6.5a5.5 5.5 0 0 1 9.33 6C19 16.65 12 21 12 21z" />
+                </svg>
+            </div>
+            <h1>Conscientia</h1>
+            <p>Criar Nova Conta</p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensagemErro))
+        {
+            <div class="auth-alert">@mensagemErro</div>
+        }
+
+        <EditForm Model="usuario" OnValidSubmit="RealizarCadastro"><DataAnnotationsValidator />
+
+            <div class="field">
+                <label for="nome">Nome</label>
+                <InputText id="nome" class="input" @bind-Value="usuario.Nome" placeholder="Seu nome" autocomplete="given-name" />
+                <ValidationMessage For="@(() => usuario.Nome)" style="color: #d9534f; font-size: 0.85em; margin-top: 4px; display: block;" />
+            </div>
+            <div class="field">
+                <label for="sobrenome">Sobrenome</label>
+                <InputText id="sobrenome" class="input" @bind-Value="usuario.Sobrenome" placeholder="Seu sobrenome" autocomplete="family-name" />
+                <ValidationMessage For="@(() => usuario.Sobrenome)" style="color: #d9534f; font-size: 0.85em; margin-top: 4px; display: block;" />
+            </div>
+            <div class="field">
+                <label for="nascimento">Data de Nascimento</label>
+                <InputDate id="nascimento" class="input" @bind-Value="usuario.DataNascimento" />
+                <ValidationMessage For="@(() => usuario.DataNascimento)" style="color: #d9534f; font-size: 0.85em; margin-top: 4px; display: block;" />
+            </div>
+
+            <div class="field">
+                <label for="email">E-mail</label>
+                <InputText id="email" type="email" class="input" @bind-Value="usuario.Email" placeholder="voce@email.com" autocomplete="email" />
+                <ValidationMessage For="@(() => usuario.Email)" style="color: #d9534f; font-size: 0.85em; margin-top: 4px; display: block;" />
+            </div>
+
+            <div class="field">
+                <label for="senha">Senha</label>
+                <InputText id="senha" type="password" class="input" @bind-Value="usuario.Senha" placeholder="No mínimo 8 caracteres" autocomplete="new-password" />
+                <ValidationMessage For="@(() => usuario.Senha)" style="color: #d9534f; font-size: 0.85em; margin-top: 4px; display: block;" />
+            </div>
+
+            <button type="submit" class="btn-primary" disabled="@carregando" style="margin-top: 10px;">
+                @if (carregando)
+                {
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>Cadastrando...</span>
+                }
+                else
+                {
+                    <span>Criar Conta</span>
+                }
+            </button>
+        </EditForm>
+        <div style="text-align: center; margin-top: 1.5rem;">
+            <p class="auth-foot" style="margin-bottom: 0.5rem;">Já possui uma conta?</p>
+            <a href="/login" style="font-weight: 600; text-decoration: none; opacity: 0.9;">Fazer Login</a>
+        </div>
+    </div>
+</div>
+
+@code {
+    private UsuarioModel usuario = new UsuarioModel();
+    private bool carregando = false;
+    private string mensagemErro = "";
+
+    private async Task RealizarCadastro()
+    {
+        carregando = true;
+        mensagemErro = "";
+
+        try
+        {
+            var response = await Http.PostAsJsonAsync("api/Usuario", usuario);
+
+            if (response.IsSuccessStatusCode)
+            {
+                Navigation.NavigateTo("/login");
+            }
+            else
+            {
+                var resultado = await response.Content.ReadFromJsonAsync<RespostaErroApi>();
+                mensagemErro = resultado?.Erro ?? "Erro ao realizar o cadastro. Verifique se todos os dados estão preenchidos.";
+            }
+        }
+        catch (Exception)
+        {
+            mensagemErro = "Não foi possível conectar ao servidor. Verifique sua conexão.";
+        }
+        finally
+        {
+            carregando = false;
+        }
+    }
+
+    private class RespostaErroApi
+    {
+        public string Erro { get; set; }
+    }
+}

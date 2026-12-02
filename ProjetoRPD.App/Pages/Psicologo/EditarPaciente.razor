@@ -1,0 +1,177 @@
+﻿@page "/editar-paciente/{IdPaciente:int}"
+
+@inject HttpClient Http
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@using ProjetoRPD.Shared.Model.Usuario
+@using System.Net.Http.Json
+@using System.Net.Http.Headers
+
+<PageTitle>Editar Paciente - Conscientia</PageTitle>
+
+<div class="auth-page" style="align-items: flex-start; padding-top: 2rem;">
+    <div class="auth-card" style="max-width: 600px; width: 100%;">
+
+        <div style="display: flex; align-items: center; margin-bottom: 2rem; gap: 1rem;">
+            <button @onclick="Voltar" style="background: transparent; border: none; color: #6f8f7a; cursor: pointer; padding: 0; display: flex; align-items: center; transition: transform 0.2s;">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+            </button>
+            <div style="text-align: left;">
+                <h1 style="margin: 0; font-size: 1.45rem; color: #2f3a35; font-weight: 600;">Editar Paciente</h1>
+                <p style="margin: 0; font-size: 0.9rem; color: #7a857e;">Atualize os dados cadastrais do paciente.</p>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensagemErro))
+        {
+            <div class="auth-alert">@mensagemErro</div>
+        }
+
+        @if (carregandoInicial)
+        {
+            <div style="text-align: center; padding: 3rem 0;">
+                <span class="spinner" aria-hidden="true" style="border-top-color: #6f8f7a; width: 32px; height: 32px;"></span>
+            </div>
+        }
+        else if (model != null)
+        {
+            <EditForm Model="model" OnValidSubmit="SalvarEdicao">
+                <DataAnnotationsValidator />
+                <div class="field">
+                    <label>Nome</label>
+                    <InputText class="input" @bind-Value="model.Nome" />
+                </div>
+                <div class="field">
+                    <label>Sobrenome</label>
+                    <InputText class="input" @bind-Value="model.Sobrenome" />
+                </div>
+                <div class="field">
+                    <label>Data de Nascimento</label>
+                    <InputDate class="input" @bind-Value="model.DataNascimento" />
+                </div>
+                <div class="field">
+                    <label>E-mail</label>
+                    <InputText type="email" class="input" @bind-Value="model.Email" />
+                </div>
+                <button type="submit" class="btn-primary" disabled="@salvando" style="margin-top: 1rem;">
+                    @if (salvando)
+                    {
+                        <span class="spinner" aria-hidden="true"></span>
+                        <span>Salvando...</span>
+                    }
+                    else
+                    {
+                        <span>Salvar Alterações</span>
+                    }
+                </button>
+            </EditForm>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int IdPaciente { get; set; }
+
+    private EditarUsuarioModel model;
+    private bool carregandoInicial = true;
+    private bool salvando = false;
+    private string mensagemErro = "";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await CarregarDadosPaciente();
+        }
+    }
+
+    private async Task CarregarDadosPaciente()
+    {
+        carregandoInicial = true;
+        var token = await JS.InvokeAsync<string>("localStorage.getItem", "authToken");
+
+        if (string.IsNullOrEmpty(token))
+        {
+            Navigation.NavigateTo("/login");
+            return;
+        }
+
+        try
+        {
+            Http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var response = await Http.GetAsync("api/Usuario/pacientes");
+
+            if (response.IsSuccessStatusCode)
+            {
+                var pacientes = await response.Content.ReadFromJsonAsync<List<UsuarioModel>>();
+                var pacienteAtual = pacientes?.FirstOrDefault(p => p.IdUsuario == IdPaciente);
+
+                if (pacienteAtual != null)
+                {
+                    model = new EditarUsuarioModel
+                    {
+                        Nome = pacienteAtual.Nome,
+                        Sobrenome = pacienteAtual.Sobrenome,
+                        DataNascimento = pacienteAtual.DataNascimento,
+                        Email = pacienteAtual.Email
+                    };
+                }
+                else
+                {
+                    mensagemErro = "Paciente não encontrado.";
+                }
+            }
+            else
+            {
+                mensagemErro = "Não foi possível carregar os dados do paciente.";
+            }
+        }
+        catch (Exception)
+        {
+            mensagemErro = "Erro de conexão ao carregar dados.";
+        }
+        finally
+        {
+            carregandoInicial = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task SalvarEdicao()
+    {
+        salvando = true;
+        mensagemErro = "";
+
+        try
+        {
+            var token = await JS.InvokeAsync<string>("localStorage.getItem", "authToken");
+            Http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var response = await Http.PutAsJsonAsync($"api/Usuario/{IdPaciente}", model);
+
+            if (response.IsSuccessStatusCode)
+            {
+                Navigation.NavigateTo("/psicologo");
+            }
+            else
+            {
+                mensagemErro = "Erro ao atualizar os dados do paciente. Verifique os campos informados.";
+            }
+        }
+        catch (Exception)
+        {
+            mensagemErro = "Erro de conexão ao salvar.";
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+
+    private void Voltar() => Navigation.NavigateTo("/psicologo");
+}

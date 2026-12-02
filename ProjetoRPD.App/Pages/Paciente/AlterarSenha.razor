@@ -1,0 +1,121 @@
+﻿@page "/alterar-senha"
+
+@inject HttpClient Http
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@using ProjetoRPD.Shared.Model.Usuario
+@using System.Net.Http.Json
+@using System.Net.Http.Headers
+
+<PageTitle>Alterar Senha - Conscientia</PageTitle>
+
+<div class="auth-page" style="align-items: flex-start; padding-top: 2rem;">
+    <div class="auth-card" style="max-width: 500px; width: 100%;">
+        
+        <div style="display: flex; align-items: center; margin-bottom: 2rem; gap: 1rem;">
+            <button @onclick="Voltar" style="background: transparent; border: none; color: #6f8f7a; cursor: pointer; padding: 0; display: flex; align-items: center; transition: transform 0.2s;">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                    <polyline points="12 19 5 12 12 5"></polyline>
+                </svg>
+            </button>
+            <div style="text-align: left;">
+                <h1 style="margin: 0; font-size: 1.45rem; color: #2f3a35; font-weight: 600;">Alterar Senha</h1>
+                <p style="margin: 0; font-size: 0.9rem; color: #7a857e;">Crie uma nova senha de acesso.</p>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(mensagemErro))
+        {
+            <div class="auth-alert">@mensagemErro</div>
+        }
+        @if (!string.IsNullOrEmpty(mensagemSucesso))
+        {
+            <div class="auth-alert" style="color: #2f3a35; background: #eef4ee; border-color: #6f8f7a;">@mensagemSucesso</div>
+        }
+
+        <EditForm Model="model" OnValidSubmit="SalvarNovaSenha">
+            <DataAnnotationsValidator />
+
+            <div class="field">
+                <label>Seu E-mail</label>
+                <InputText type="email" class="input" @bind-Value="model.Email" autocomplete="username" />
+            </div>
+
+            <div class="field">
+                <label>Senha Atual (ou Provisória)</label>
+                <InputText type="password" class="input" @bind-Value="model.SenhaAtual" autocomplete="current-password" />
+            </div>
+
+            <div class="field">
+                <label>Nova Senha</label>
+                <InputText type="password" class="input" @bind-Value="model.NovaSenha" autocomplete="new-password" placeholder="No mínimo 8 caracteres" />
+            </div>
+
+            <button type="submit" class="btn-primary" disabled="@salvando" style="margin-top: 1rem;">
+                @if (salvando)
+                {
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>Alterando...</span>
+                }
+                else
+                {
+                    <span>Confirmar Nova Senha</span>
+                }
+            </button>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private AlterarSenhaModel model = new AlterarSenhaModel();
+    private bool salvando = false;
+    private string mensagemErro = "";
+    private string mensagemSucesso = "";
+
+    private async Task SalvarNovaSenha()
+    {
+        salvando = true;
+        mensagemErro = "";
+        mensagemSucesso = "";
+
+        try
+        {
+            var token = await JS.InvokeAsync<string>("localStorage.getItem", "authToken");
+            if (string.IsNullOrEmpty(token))
+            {
+                Navigation.NavigateTo("/login");
+                return;
+            }
+
+            Http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var response = await Http.PutAsJsonAsync("api/Usuario/alterar-senha", model);
+
+            if (response.IsSuccessStatusCode)
+            {
+                mensagemSucesso = "Senha alterada com sucesso! Você já pode usar sua nova senha.";
+                model = new AlterarSenhaModel(); 
+            }
+            else
+            {
+                var erroApi = await response.Content.ReadFromJsonAsync<RespostaErroApi>();
+                mensagemErro = erroApi?.Erro ?? "Não foi possível alterar a senha. Verifique os dados.";
+            }
+        }
+        catch (Exception)
+        {
+            mensagemErro = "Erro de conexão ao tentar alterar a senha.";
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+
+    private void Voltar() => Navigation.NavigateTo("/paciente");
+
+    private class RespostaErroApi
+    {
+        public string Erro { get; set; }
+    }
+}
