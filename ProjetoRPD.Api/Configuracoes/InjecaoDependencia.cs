@@ -2,6 +2,7 @@
 using ProjetoRPD.Api.Interface;
 using ProjetoRPD.Api.Negocio;
 using ProjetoRPD.Api.Repositorio;
+using ProjetoRPD.Api.Servicos;
 using System.Data;
 
 namespace ProjetoRPD.Api.Configuracoes
@@ -17,6 +18,9 @@ namespace ProjetoRPD.Api.Configuracoes
             services.AddScoped<BLUsuario>();
             services.AddScoped<BLRegistroRpd>();
             services.AddScoped<BLDiarioAlimentar>();
+            services.AddScoped<IRedefinicaoSenhaRepositorio, RedefinicaoSenhaRepositorio>();
+            services.AddHttpClient<IServicoEmail, ServicoEmailBrevo>(c => c.Timeout = TimeSpan.FromSeconds(15));
+            services.AddScoped<BLRedefinicaoSenha>();
 
             return services;
         }

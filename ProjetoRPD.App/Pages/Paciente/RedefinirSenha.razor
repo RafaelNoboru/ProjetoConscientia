@@ -1,0 +1,155 @@
+@page "/redefinir-senha"
+
+@inject HttpClient Http
+@using ProjetoRPD.Shared.Model.Usuario
+@using System.Net
+
+<PageTitle>Criar nova senha - Conscientia</PageTitle>
+
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="auth-brand">
+            <div class="auth-logo">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                     stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="10" width="16" height="11" rx="2" />
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                </svg>
+            </div>
+            <h1>Criar nova senha</h1>
+            <p>Conscientia</p>
+        </div>
+
+        @if (concluido)
+        {
+            <div class="auth-alert sucesso">Pronto! Sua senha foi alterada. Agora é só entrar com a nova senha.</div>
+            <a class="btn-primary" href="login" style="text-decoration: none;">Ir para o login</a>
+        }
+        else if (string.IsNullOrWhiteSpace(Token))
+        {
+            <div class="auth-alert">Este link está incompleto. Abra novamente o link que chegou no seu e-mail ou peça um novo.</div>
+            <a class="btn-primary" href="esqueci-senha" style="text-decoration: none;">Pedir um novo link</a>
+        }
+        else
+        {
+            @if (!string.IsNullOrEmpty(mensagemErro))
+            {
+                <div class="auth-alert">
+                    @mensagemErro
+                    @if (linkInvalido)
+                    {
+                        <br />
+                        <a class="auth-link" href="esqueci-senha" style="padding-left: 0;">Pedir um novo link</a>
+                    }
+                </div>
+            }
+
+            <EditForm Model="model" OnSubmit="Salvar">
+                <div class="field">
+                    <label for="nova-senha">Nova senha</label>
+                    <InputText id="nova-senha" type="@(mostrarSenha ? "text" : "password")" class="input" @bind-Value="model.NovaSenha" placeholder="No mínimo 8 caracteres" autocomplete="new-password" />
+                </div>
+
+                <div class="field">
+                    <label for="confirmar-senha">Repita a nova senha</label>
+                    <InputText id="confirmar-senha" type="@(mostrarSenha ? "text" : "password")" class="input" @bind-Value="model.ConfirmarSenha" placeholder="Digite a mesma senha" autocomplete="new-password" />
+                </div>
+
+                <label style="display: flex; align-items: center; gap: 8px; margin: 0 0 18px; font-size: .9rem; color: #5c6660; cursor: pointer;">
+                    <input type="checkbox" @bind="mostrarSenha" style="width: 18px; height: 18px;" />
+                    Mostrar senha
+                </label>
+
+                <button type="submit" class="btn-primary" disabled="@salvando">
+                    @if (salvando)
+                    {
+                        <span class="spinner" aria-hidden="true"></span>
+                        <span>Salvando...</span>
+                    }
+                    else
+                    {
+                        <span>Salvar nova senha</span>
+                    }
+                </button>
+            </EditForm>
+        }
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "token")]
+    public string? Token { get; set; }
+
+    private RedefinirSenhaModel model = new RedefinirSenhaModel();
+    private bool salvando = false;
+    private bool concluido = false;
+    private bool linkInvalido = false;
+    private bool mostrarSenha = false;
+    private string mensagemErro = "";
+
+    private async Task Salvar()
+    {
+        mensagemErro = "";
+        linkInvalido = false;
+
+        if (string.IsNullOrEmpty(model.NovaSenha) || model.NovaSenha.Length < 8)
+        {
+            mensagemErro = "A nova senha precisa ter no mínimo 8 caracteres.";
+            return;
+        }
+        if (model.NovaSenha != model.ConfirmarSenha)
+        {
+            mensagemErro = "As duas senhas não estão iguais.";
+            return;
+        }
+
+        salvando = true;
+        try
+        {
+            model.Token = Token ?? "";
+            var response = await Http.PostAsJsonAsync("api/Usuario/redefinir-senha", model);
+
+            if (response.IsSuccessStatusCode)
+            {
+                concluido = true;
+                model = new RedefinirSenhaModel();
+            }
+            else if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                mensagemErro = "Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.";
+            }
+            else
+            {
+                var erroApi = await LerErro(response);
+                mensagemErro = erroApi ?? "Não foi possível salvar a nova senha. Tente novamente.";
+                linkInvalido = response.StatusCode == HttpStatusCode.BadRequest && erroApi != null && erroApi.Contains("link", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        catch (Exception)
+        {
+            mensagemErro = "Não foi possível conectar ao servidor. Verifique sua internet.";
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+
+    private static async Task<string?> LerErro(HttpResponseMessage response)
+    {
+        try
+        {
+            var erro = await response.Content.ReadFromJsonAsync<RespostaErroApi>();
+            return erro?.Erro;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private class RespostaErroApi
+    {
+        public string? Erro { get; set; }
+    }
+}

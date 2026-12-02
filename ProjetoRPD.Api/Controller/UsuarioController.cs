@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ProjetoRPD.Api.Negocio;
 using ProjetoRPD.Shared.Model.Usuario;
 using static ProjetoRPD.Api.Servicos.ServicoToken;
@@ -12,10 +13,50 @@ public class UsuarioController : ControllerBase
 {
     private readonly BLUsuario _blUsuario;
     private readonly IConfiguration _configuration;
-    public UsuarioController(BLUsuario blUsuario, IConfiguration configuration)
+    private readonly BLRedefinicaoSenha _blRedefinicaoSenha;
+    private readonly ILogger<UsuarioController> _logger;
+    public UsuarioController(BLUsuario blUsuario, IConfiguration configuration, BLRedefinicaoSenha blRedefinicaoSenha, ILogger<UsuarioController> logger)
     {
         _blUsuario = blUsuario;
         _configuration = configuration;
+        _blRedefinicaoSenha = blRedefinicaoSenha;
+        _logger = logger;
+    }
+
+    [HttpPost("esqueci-senha")]
+    [EnableRateLimiting("redefinicao-senha")]
+    public async Task<IActionResult> EsqueciSenha([FromBody] EsqueciSenhaModel esqueciSenha)
+    {
+        try
+        {
+            await _blRedefinicaoSenha.SolicitarRedefinicao(esqueciSenha?.Email);
+            return Ok(new { mensagem = "Se este e-mail estiver cadastrado, você receberá um link para criar uma nova senha em instantes." });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Falha ao enviar e-mail de redefinição de senha.");
+            return StatusCode(500, new { erro = "Não foi possível enviar o e-mail agora. Tente novamente em alguns minutos." });
+        }
+    }
+
+    [HttpPost("redefinir-senha")]
+    [EnableRateLimiting("redefinicao-senha")]
+    public async Task<IActionResult> RedefinirSenha([FromBody] RedefinirSenhaModel redefinirSenha)
+    {
+        try
+        {
+            await _blRedefinicaoSenha.RedefinirSenha(redefinirSenha);
+            return Ok(new { mensagem = "Senha redefinida com sucesso!" });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { erro = ex.Message });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Falha ao redefinir senha.");
+            return StatusCode(500, new { erro = "Erro interno. Tente novamente." });
+        }
     }
 
     [HttpPost]
@@ -64,27 +105,6 @@ public class UsuarioController : ControllerBase
         catch (Exception ex)
         {
             return StatusCode(500, new { erro = "Erro interno no servidor.", detalhe = ex.Message });
-        }
-    }
-
-    [Authorize(Roles = "Psicologo")]
-    [HttpPost("gerar-senha-provisoria")]
-    public async Task<IActionResult> GerarSenhaProvisoria([FromBody] EsqueciSenhaModel esqueciSenha)
-    {
-        try
-        {
-            var senhaProvisoria = await _blUsuario.GerarSenhaProvisoria(esqueciSenha.Email);
-            if (senhaProvisoria == null) return NotFound(new { erro = "Paciente não encontrado com este e-mail." });
-
-            return Ok(new
-            {
-                mensagem = "Senha provisória gerada com sucesso! Envie esta senha para o paciente.",
-                senhaGerada = senhaProvisoria
-            });
-        }
-        catch (Exception ex)
-        {
-            return StatusCode(500, new { erro = "Erro interno.", detalhe = ex.Message });
         }
     }
 

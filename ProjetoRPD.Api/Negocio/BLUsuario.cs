@@ -35,19 +35,6 @@ namespace ProjetoRPD.Api.Negocio
             return usuario;
 
         }
-        public async Task<string?> GerarSenhaProvisoria(string email)
-        {
-            var usuario = await _usuarioRepositorio.BuscarUsuarioPorEmail(email);
-            if (usuario == null) return null;
-
-            string novaSenha = "rpd-" + Guid.NewGuid().ToString().Substring(0, 8);
-            string novaSenhaCriptografada = BCrypt.Net.BCrypt.HashPassword(novaSenha);
-
-            await _usuarioRepositorio.AtualizarSenha(email, novaSenhaCriptografada);
-
-            return novaSenha;
-
-        }
         public async Task AlterarSenha(AlterarSenhaModel alterarSenha)
         {
             var usuario = await _usuarioRepositorio.BuscarUsuarioPorEmail(alterarSenha.Email);

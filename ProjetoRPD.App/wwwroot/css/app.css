@@ -219,6 +219,7 @@ code {
     }
 
 .btn-primary {
+    box-sizing: border-box;
     width: 100%;
     margin-top: 8px;
     padding: 13px 16px;
@@ -354,6 +355,41 @@ code {
     background: #fbeee9;
     border: 1px solid #f0d6cc;
     border-radius: 12px;
+}
+
+.auth-alert.sucesso {
+    color: #2f3a35;
+    background: #eef4ee;
+    border-color: #b9cfbf;
+}
+
+.auth-link-linha {
+    margin: 14px 0 0;
+    text-align: center;
+}
+
+.auth-link {
+    display: inline-block;
+    padding: 6px 4px;
+    font-size: .9rem;
+    font-weight: 600;
+    color: #6f8f7a;
+    text-decoration: none;
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+
+    .auth-link:hover {
+        text-decoration: underline;
+    }
+
+.auth-texto {
+    margin: 0 0 18px;
+    font-size: .92rem;
+    line-height: 1.5;
+    color: #5c6660;
+    text-align: center;
 }
 
 .auth-foot {

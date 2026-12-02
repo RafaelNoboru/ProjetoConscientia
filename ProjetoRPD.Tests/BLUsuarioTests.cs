@@ -131,44 +131,6 @@ namespace Conscientia.Tests
         #endregion
 
 
-        #region Testes do GerarSenhaProvisoria
-
-        [Test]
-        public async Task GerarSenhaProvisoria_UsuarioInexistente_DeveRetornarNull()
-        {
-            //1. Arrange
-            var emailUsuario = new UsuarioModel { @Email = "naoexiste@teste.com" };
-
-            _mockRepo.Setup(repo => repo.BuscarUsuarioPorEmail(emailUsuario.Email)).ReturnsAsync((UsuarioModel?)null);
-
-            //2. Act
-            var resultado = await _blUsuario.GerarSenhaProvisoria(emailUsuario.Email);
-
-            //3.Assert
-            Assert.That(resultado, Is.Null, "Deveria retornar nulo porque o usuário não existe no banco.");
-
-        }
-
-        [Test]
-        public async Task GerarSenhaProvisoria_DeveCriptografarSenhaEAtualizarNoBanco()
-        {
-            //1. Arrange
-            var usuario = new UsuarioModel { Email = "existe@teste.com" };
-
-            _mockRepo.Setup(repo => repo.BuscarUsuarioPorEmail(usuario.Email)).ReturnsAsync(usuario);
-
-            //2. Act
-            var resultado = await _blUsuario.GerarSenhaProvisoria(usuario.Email);
-
-            //3. Assert
-            Assert.That(resultado, Is.Not.Null, "Deveria gerar uma nova senha provisória.");
-            Assert.That(resultado.StartsWith("rpd-"), Is.True);
-            _mockRepo.Verify(repo => repo.AtualizarSenha(usuario.Email, It.IsAny<string>()), Times.Once);
-        }
-
-        #endregion
-
-
         #region Testes do AlterarSenha
 
         [Test]

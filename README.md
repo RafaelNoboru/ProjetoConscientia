@@ -41,7 +41,7 @@ O app também traz uma legenda com toda a escala de fome e saciedade e a descri�
 - **Painel de pacientes**, com acesso rápido aos registros de cada um.
 - **RPDs do paciente** organizados do mais recente para o mais antigo, com destaque para os que ele pediu para **discutir em sessão**.
 - **Diários alimentares do paciente** no mesmo formato visual que o paciente preenche, com filtros por alimento, data e tipo de fome.
-- **Gestão de pacientes**: edição de dados, exclusão e geração de **senha provisória** quando o paciente esquece a senha.
+- **Gestão de pacientes**: edição de dados e exclusão.
 
 ---
 
@@ -63,6 +63,7 @@ Os registros envolvem dados de saúde mental, que são **dados pessoais sensíve
 - cada pessoa acessa o app com login próprio, e as permissões são separadas por perfil (paciente e psicóloga);
 - cada paciente vê e edita **somente os próprios registros**;
 - as senhas são armazenadas apenas de forma criptografada (hash BCrypt);
+- quem esquece a senha recebe por e-mail um link de uso único, válido por 1 hora, para criar uma nova; o banco guarda só o hash desse link, e os pedidos têm limite de tentativas;
 - nenhuma credencial ou dado real faz parte deste repositório.
 
 ---
