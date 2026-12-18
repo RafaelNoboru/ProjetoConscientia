@@ -20,19 +20,41 @@ CREATE TABLE RefeicoesDiario
     OQueComi        NVARCHAR(MAX)     NOT NULL,
     FomeInicio      INT               NOT NULL,
     SaciedadeFim    INT               NOT NULL,
-    Emocao          INT               NOT NULL,
-    TipoFome        INT               NOT NULL,
     SentimentoApos  NVARCHAR(MAX)     NOT NULL,
 
     CONSTRAINT PK_RefeicoesDiario PRIMARY KEY (IdRefeicao),
     CONSTRAINT FK_RefeicoesDiario_DiariosAlimentares FOREIGN KEY (IdDiario)
         REFERENCES DiariosAlimentares (IdDiario) ON DELETE CASCADE,
     CONSTRAINT CK_RefeicoesDiario_FomeInicio   CHECK (FomeInicio BETWEEN 1 AND 10),
-    CONSTRAINT CK_RefeicoesDiario_SaciedadeFim CHECK (SaciedadeFim BETWEEN 1 AND 10),
-    CONSTRAINT CK_RefeicoesDiario_TipoFome     CHECK (TipoFome BETWEEN 1 AND 8)
+    CONSTRAINT CK_RefeicoesDiario_SaciedadeFim CHECK (SaciedadeFim BETWEEN 1 AND 10)
 );
 GO
 
 CREATE INDEX IX_RefeicoesDiario_IdDiario ON RefeicoesDiario (IdDiario);
+GO
+
+-- Uma refeição pode ter mais de uma emoção e mais de um tipo de fome.
+CREATE TABLE RefeicoesDiarioEmocoes
+(
+    IdRefeicao      INT               NOT NULL,
+    Emocao          INT               NOT NULL,
+
+    CONSTRAINT PK_RefeicoesDiarioEmocoes PRIMARY KEY (IdRefeicao, Emocao),
+    CONSTRAINT FK_RefeicoesDiarioEmocoes_RefeicoesDiario FOREIGN KEY (IdRefeicao)
+        REFERENCES RefeicoesDiario (IdRefeicao) ON DELETE CASCADE,
+    CONSTRAINT CK_RefeicoesDiarioEmocoes_Emocao CHECK (Emocao BETWEEN 1 AND 20)
+);
+GO
+
+CREATE TABLE RefeicoesDiarioTiposFome
+(
+    IdRefeicao      INT               NOT NULL,
+    TipoFome        INT               NOT NULL,
+
+    CONSTRAINT PK_RefeicoesDiarioTiposFome PRIMARY KEY (IdRefeicao, TipoFome),
+    CONSTRAINT FK_RefeicoesDiarioTiposFome_RefeicoesDiario FOREIGN KEY (IdRefeicao)
+        REFERENCES RefeicoesDiario (IdRefeicao) ON DELETE CASCADE,
+    CONSTRAINT CK_RefeicoesDiarioTiposFome_TipoFome CHECK (TipoFome BETWEEN 1 AND 8)
+);
 GO
 

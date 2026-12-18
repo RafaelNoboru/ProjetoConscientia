@@ -28,8 +28,8 @@ Um diário por dia, com uma linha para cada refeição, inspirado na folha de di
 
 - **horário** e **o que comeu**;
 - **fome ao começar** e **saciedade ao terminar**, numa escala visual de 1 a 10 com cores (de "morto de fome" a "muito cheio, se sentindo mal");
-- **como estava se sentindo** no momento da refeição;
-- **qual o tipo de fome**, entre 8 tipos (dos olhos, do olfato, do ouvido, da boca, da mente, do toque, do estômago e do coração), cada um explicado com um exemplo do cotidiano;
+- **como estava se sentindo** no momento da refeição, podendo marcar mais de uma emoção;
+- **qual o tipo de fome**, podendo marcar mais de um entre 8 tipos (dos olhos, do olfato, do ouvido, da boca, da mente, do toque, do estômago e do coração), cada um explicado com um exemplo do cotidiano;
 - **como se sentiu após a refeição**.
 
 O app também traz uma legenda com toda a escala de fome e saciedade e a descrição de cada tipo de fome, para o paciente consultar enquanto preenche.

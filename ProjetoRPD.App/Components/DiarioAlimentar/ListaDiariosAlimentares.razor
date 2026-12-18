@@ -57,7 +57,7 @@ else if (diariosPaginados.Any())
         @foreach (var diario in diariosPaginados)
         {
             bool aberto = diarioExpandidoId == diario.IdDiario;
-            var tiposFome = diario.Refeicoes.Select(r => r.TipoFome).Distinct().ToList();
+            var tiposFome = diario.Refeicoes.SelectMany(r => r.TiposFome).Distinct().OrderBy(t => t).ToList();
 
             <div class="da-item @(aberto ? "aberto" : "")">
                 <div class="da-item-cabecalho" @onclick="() => AlternarCard(diario.IdDiario)">
@@ -276,7 +276,7 @@ else
             query = query.Where(d => d.DataDiario.Date == FiltroData.Value.Date);
 
         if (FiltroTipoFome.HasValue)
-            query = query.Where(d => d.Refeicoes.Any(r => r.TipoFome == FiltroTipoFome.Value));
+            query = query.Where(d => d.Refeicoes.Any(r => r.TiposFome.Contains(FiltroTipoFome.Value)));
 
         diariosFiltrados = query.ToList();
         totalPaginas = Math.Max(1, (int)Math.Ceiling(diariosFiltrados.Count / (double)itensPorPagina));

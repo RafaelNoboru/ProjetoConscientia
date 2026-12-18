@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using ProjetoRPD.Shared.Model.Validacao;
 using static ProjetoRPD.Shared.Model.Enums.EnumsSistema;
 
 namespace ProjetoRPD.Shared.Model.DiarioAlimentar
@@ -36,11 +37,11 @@ namespace ProjetoRPD.Shared.Model.DiarioAlimentar
         [Range(1, 10, ErrorMessage = "A saciedade deve estar entre 1 e 10.")]
         public int? SaciedadeFim { get; set; }
 
-        [EnumDataType(typeof(EmocaoEnum), ErrorMessage = "Selecione como estava se sentindo.")]
-        public EmocaoEnum Emocao { get; set; }
+        [SelecaoEnumObrigatoria(typeof(EmocaoEnum), ErrorMessage = "Selecione como estava se sentindo.")]
+        public List<EmocaoEnum> Emocoes { get; set; } = new();
 
-        [EnumDataType(typeof(TipoFomeEnum), ErrorMessage = "Selecione o tipo de fome.")]
-        public TipoFomeEnum TipoFome { get; set; }
+        [SelecaoEnumObrigatoria(typeof(TipoFomeEnum), ErrorMessage = "Selecione o tipo de fome.")]
+        public List<TipoFomeEnum> TiposFome { get; set; } = new();
 
         [Required(ErrorMessage = "Descreva como se sentiu após a refeição.")]
         public string SentimentoApos { get; set; } = "";

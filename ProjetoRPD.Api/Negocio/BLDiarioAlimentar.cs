@@ -22,16 +22,7 @@ namespace ProjetoRPD.Api.Negocio
                 IdUsuario = idUsuario,
                 DataDiario = model.DataDiario.Date,
                 DataCriacao = DateTime.Now,
-                Refeicoes = model.Refeicoes.Select(r => new RefeicaoDiarioModel
-                {
-                    Horario = r.Horario!.Value,
-                    OQueComi = r.OQueComi,
-                    FomeInicio = r.FomeInicio!.Value,
-                    SaciedadeFim = r.SaciedadeFim!.Value,
-                    Emocao = r.Emocao,
-                    TipoFome = r.TipoFome,
-                    SentimentoApos = r.SentimentoApos
-                }).ToList()
+                Refeicoes = model.Refeicoes.Select(r => MapearRefeicao(r)).ToList()
             };
 
             using (var transacao = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
@@ -85,17 +76,7 @@ namespace ProjetoRPD.Api.Negocio
                 IdDiario = idDiario,
                 IdUsuario = idUsuario,
                 DataDiario = model.DataDiario.Date,
-                Refeicoes = model.Refeicoes.Select(r => new RefeicaoDiarioModel
-                {
-                    IdDiario = idDiario,
-                    Horario = r.Horario!.Value,
-                    OQueComi = r.OQueComi,
-                    FomeInicio = r.FomeInicio!.Value,
-                    SaciedadeFim = r.SaciedadeFim!.Value,
-                    Emocao = r.Emocao,
-                    TipoFome = r.TipoFome,
-                    SentimentoApos = r.SentimentoApos
-                }).ToList()
+                Refeicoes = model.Refeicoes.Select(r => MapearRefeicao(r, idDiario)).ToList()
             };
 
             using (var transacao = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled))
@@ -111,5 +92,17 @@ namespace ProjetoRPD.Api.Negocio
         {
             await _diarioAlimentarRepositorio.ExcluirDiario(idDiario, idUsuario);
         }
+
+        private static RefeicaoDiarioModel MapearRefeicao(CriarRefeicaoDiarioModel refeicao, int idDiario = 0) => new()
+        {
+            IdDiario = idDiario,
+            Horario = refeicao.Horario!.Value,
+            OQueComi = refeicao.OQueComi,
+            FomeInicio = refeicao.FomeInicio!.Value,
+            SaciedadeFim = refeicao.SaciedadeFim!.Value,
+            Emocoes = refeicao.Emocoes.Distinct().OrderBy(e => e).ToList(),
+            TiposFome = refeicao.TiposFome.Distinct().OrderBy(t => t).ToList(),
+            SentimentoApos = refeicao.SentimentoApos
+        };
     }
 }

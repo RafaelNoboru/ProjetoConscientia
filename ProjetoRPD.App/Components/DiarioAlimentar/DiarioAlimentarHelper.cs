@@ -46,8 +46,8 @@ namespace ProjetoRPD.App.Components.DiarioAlimentar
                 OQueComi = r.OQueComi,
                 FomeInicio = r.FomeInicio,
                 SaciedadeFim = r.SaciedadeFim,
-                Emocao = r.Emocao,
-                TipoFome = r.TipoFome,
+                Emocoes = r.Emocoes.ToList(),
+                TiposFome = r.TiposFome.ToList(),
                 SentimentoApos = r.SentimentoApos
             }).ToList()
         };
@@ -66,8 +66,8 @@ namespace ProjetoRPD.App.Components.DiarioAlimentar
                 if (string.IsNullOrWhiteSpace(r.OQueComi)) return $"{linha}: descreva o que você comeu.";
                 if (!r.FomeInicio.HasValue) return $"{linha}: selecione a fome ao começar.";
                 if (!r.SaciedadeFim.HasValue) return $"{linha}: selecione a saciedade ao terminar.";
-                if ((int)r.Emocao == 0) return $"{linha}: selecione como estava se sentindo.";
-                if ((int)r.TipoFome == 0) return $"{linha}: selecione o tipo de fome.";
+                if (!r.Emocoes.Any()) return $"{linha}: selecione como estava se sentindo.";
+                if (!r.TiposFome.Any()) return $"{linha}: selecione o tipo de fome.";
                 if (string.IsNullOrWhiteSpace(r.SentimentoApos)) return $"{linha}: descreva como se sentiu após a refeição.";
             }
             return null;

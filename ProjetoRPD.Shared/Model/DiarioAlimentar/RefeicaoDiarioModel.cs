@@ -10,8 +10,8 @@ namespace ProjetoRPD.Shared.Model.DiarioAlimentar
         public string OQueComi { get; set; } = "";
         public int FomeInicio { get; set; }
         public int SaciedadeFim { get; set; }
-        public EmocaoEnum Emocao { get; set; }
-        public TipoFomeEnum TipoFome { get; set; }
+        public List<EmocaoEnum> Emocoes { get; set; } = new();
+        public List<TipoFomeEnum> TiposFome { get; set; } = new();
         public string SentimentoApos { get; set; } = "";
     }
 }

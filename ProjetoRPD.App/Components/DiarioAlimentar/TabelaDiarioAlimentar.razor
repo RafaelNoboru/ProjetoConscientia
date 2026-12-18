@@ -70,43 +70,37 @@
                 </div>
             </div>
 
-            <div class="da-td emocao @(Invalido((int)r.Emocao == 0))">
+            <div class="da-td emocao @(Invalido(!r.Emocoes.Any()))">
                 <span class="rotulo-mobile">Como estava me sentindo?</span>
                 @if (SomenteLeitura)
                 {
-                    <span class="da-tag">@r.Emocao.ObterNomeDisplay()</span>
+                    <span class="da-tags">
+                        @foreach (var emocao in r.Emocoes)
+                        {
+                            <span class="da-tag">@emocao.ObterNomeDisplay()</span>
+                        }
+                    </span>
                 }
                 else
                 {
-                    <select @bind="r.Emocao">
-                        <option value="0">Selecione...</option>
-                        @foreach (var emocao in Enum.GetValues<EmocaoEnum>())
-                        {
-                            <option value="@emocao">@emocao.ObterNomeDisplay()</option>
-                        }
-                    </select>
+                    <SelecaoMultipla TEnum="EmocaoEnum" Selecionados="r.Emocoes" SelecaoAlterada="StateHasChanged" Rotulo="Como estava me sentindo?" />
                 }
             </div>
 
-            <div class="da-td tipo-fome @(Invalido((int)r.TipoFome == 0))">
+            <div class="da-td tipo-fome @(Invalido(!r.TiposFome.Any()))">
                 <span class="rotulo-mobile">Tipo de fome</span>
                 @if (SomenteLeitura)
                 {
-                    <span class="da-tag" title="@r.TipoFome.ObterDescricaoDisplay()">@r.TipoFome.ObterNomeDisplay()</span>
+                    <span class="da-tags">
+                        @foreach (var tipo in r.TiposFome)
+                        {
+                            <span class="da-tag" title="@tipo.ObterDescricaoDisplay()">@tipo.ObterNomeDisplay()</span>
+                        }
+                    </span>
                 }
                 else
                 {
-                    <select @bind="r.TipoFome" title="@((int)r.TipoFome == 0 ? "" : r.TipoFome.ObterDescricaoDisplay())">
-                        <option value="0">Selecione...</option>
-                        @foreach (var tipo in Enum.GetValues<TipoFomeEnum>())
-                        {
-                            <option value="@tipo" title="@tipo.ObterDescricaoDisplay()">@tipo.ObterNomeDisplay()</option>
-                        }
-                    </select>
-                    @if ((int)r.TipoFome != 0)
-                    {
-                        <span class="da-tipo-descricao">@r.TipoFome.ObterDescricaoDisplay()</span>
-                    }
+                    <SelecaoMultipla TEnum="TipoFomeEnum" Selecionados="r.TiposFome" SelecaoAlterada="StateHasChanged" MostrarDescricao="true" Rotulo="Tipo de fome" />
                 }
             </div>
 

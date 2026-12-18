@@ -1,0 +1,67 @@
+@using ProjetoRPD.Shared.Model.Enums
+@typeparam TEnum where TEnum : struct, Enum
+
+<div class="da-multi @(aberto ? "aberto" : "")">
+    <button type="button" class="da-multi-gatilho" aria-expanded="@(aberto ? "true" : "false")" @onclick="() => aberto = !aberto">
+        @if (Selecionados.Any())
+        {
+            <span class="da-tags">
+                @foreach (var item in Selecionados)
+                {
+                    <span class="da-tag" title="@Dica(item)">@item.ObterNomeDisplay()</span>
+                }
+            </span>
+        }
+        else
+        {
+            <span class="da-multi-placeholder">Selecione...</span>
+        }
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+    </button>
+
+    @if (aberto)
+    {
+        <div class="da-multi-opcoes" role="group" aria-label="@Rotulo">
+            <span class="da-multi-ajuda">Você pode marcar mais de uma opção.</span>
+            @foreach (var opcao in Enum.GetValues<TEnum>())
+            {
+                var marcada = Selecionados.Contains(opcao);
+                <label class="da-multi-opcao @(marcada ? "marcada" : "")" title="@Dica(opcao)">
+                    <input type="checkbox" checked="@marcada" @onchange="() => Alternar(opcao)" />
+                    <span class="texto">
+                        <span>@opcao.ObterNomeDisplay()</span>
+                        @if (MostrarDescricao)
+                        {
+                            <span class="descricao">@opcao.ObterDescricaoDisplay()</span>
+                        }
+                    </span>
+                </label>
+            }
+            <button type="button" class="da-multi-concluir" @onclick="() => aberto = false">Concluir</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public List<TEnum> Selecionados { get; set; } = new();
+    [Parameter] public EventCallback SelecaoAlterada { get; set; }
+    [Parameter] public bool MostrarDescricao { get; set; }
+    [Parameter] public string Rotulo { get; set; } = "";
+
+    private bool aberto;
+
+    private string Dica(TEnum valor) => MostrarDescricao ? valor.ObterDescricaoDisplay() : "";
+
+    private async Task Alternar(TEnum opcao)
+    {
+        if (!Selecionados.Remove(opcao))
+        {
+            Selecionados.Add(opcao);
+            Selecionados.Sort();
+        }
+
+        await SelecaoAlterada.InvokeAsync();
+    }
+}

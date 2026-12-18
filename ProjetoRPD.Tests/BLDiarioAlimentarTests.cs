@@ -38,8 +38,8 @@ namespace Conscientia.Tests
                         OQueComi = "Pão e café",
                         FomeInicio = 6,
                         SaciedadeFim = 7,
-                        Emocao = EnumsSistema.EmocaoEnum.Alegria,
-                        TipoFome = EnumsSistema.TipoFomeEnum.Estomago,
+                        Emocoes = { EnumsSistema.EmocaoEnum.Alegria },
+                        TiposFome = { EnumsSistema.TipoFomeEnum.Estomago },
                         SentimentoApos = "Satisfeito"
                     },
                     new CriarRefeicaoDiarioModel
@@ -48,8 +48,8 @@ namespace Conscientia.Tests
                         OQueComi = "Arroz, feijão e salada",
                         FomeInicio = 8,
                         SaciedadeFim = 9,
-                        Emocao = EnumsSistema.EmocaoEnum.Ansiedade,
-                        TipoFome = EnumsSistema.TipoFomeEnum.Coracao,
+                        Emocoes = { EnumsSistema.EmocaoEnum.Ansiedade, EnumsSistema.EmocaoEnum.Culpa },
+                        TiposFome = { EnumsSistema.TipoFomeEnum.Coracao, EnumsSistema.TipoFomeEnum.Boca },
                         SentimentoApos = "Pesado"
                     }
                 }
@@ -136,9 +136,33 @@ namespace Conscientia.Tests
             Assert.That(enviada.OQueComi, Is.EqualTo(origem.OQueComi));
             Assert.That(enviada.FomeInicio, Is.EqualTo(origem.FomeInicio));
             Assert.That(enviada.SaciedadeFim, Is.EqualTo(origem.SaciedadeFim));
-            Assert.That(enviada.Emocao, Is.EqualTo(origem.Emocao));
-            Assert.That(enviada.TipoFome, Is.EqualTo(origem.TipoFome));
+            Assert.That(enviada.Emocoes, Is.EquivalentTo(origem.Emocoes));
+            Assert.That(enviada.TiposFome, Is.EquivalentTo(origem.TiposFome));
             Assert.That(enviada.SentimentoApos, Is.EqualTo(origem.SentimentoApos));
+        }
+
+        [Test]
+        public async Task CriarDiario_SelecoesRepetidas_DeveEnviarSemDuplicidadeEEmOrdem()
+        {
+            // 1. Arrange
+            var model = CriarModelValido();
+            model.Refeicoes[0].Emocoes = new List<EnumsSistema.EmocaoEnum> { EnumsSistema.EmocaoEnum.Medo, EnumsSistema.EmocaoEnum.Alegria, EnumsSistema.EmocaoEnum.Medo };
+            model.Refeicoes[0].TiposFome = new List<EnumsSistema.TipoFomeEnum> { EnumsSistema.TipoFomeEnum.Coracao, EnumsSistema.TipoFomeEnum.Olhos, EnumsSistema.TipoFomeEnum.Coracao };
+            List<RefeicaoDiarioModel>? refeicoesEnviadas = null;
+
+            _mockRepo.Setup(repo => repo.ExisteDiarioNaData(3, model.DataDiario, null)).ReturnsAsync(false);
+            _mockRepo.Setup(repo => repo.CriarDiario(It.IsAny<DiarioAlimentarModel>())).ReturnsAsync(10);
+            _mockRepo.Setup(repo => repo.CriarRefeicoes(It.IsAny<IEnumerable<RefeicaoDiarioModel>>()))
+                     .Callback<IEnumerable<RefeicaoDiarioModel>>(r => refeicoesEnviadas = r.ToList())
+                     .Returns(Task.CompletedTask);
+
+            // 2. Act
+            await _blDiarioAlimentar.CriarDiario(model, 3);
+
+            // 3. Assert
+            var enviada = refeicoesEnviadas![0];
+            Assert.That(enviada.Emocoes, Is.EqualTo(new[] { EnumsSistema.EmocaoEnum.Alegria, EnumsSistema.EmocaoEnum.Medo }));
+            Assert.That(enviada.TiposFome, Is.EqualTo(new[] { EnumsSistema.TipoFomeEnum.Olhos, EnumsSistema.TipoFomeEnum.Coracao }));
         }
 
         [Test]
@@ -362,8 +386,8 @@ namespace Conscientia.Tests
             OQueComi = "Arroz e feijão",
             FomeInicio = 7,
             SaciedadeFim = 8,
-            Emocao = EnumsSistema.EmocaoEnum.Alegria,
-            TipoFome = EnumsSistema.TipoFomeEnum.Estomago,
+            Emocoes = { EnumsSistema.EmocaoEnum.Alegria },
+            TiposFome = { EnumsSistema.TipoFomeEnum.Estomago },
             SentimentoApos = "Bem"
         };
 
@@ -479,7 +503,7 @@ namespace Conscientia.Tests
         public void Refeicao_EmocaoInexistente_DeveRetornarErro(int valor)
         {
             var refeicao = CriarRefeicaoValida();
-            refeicao.Emocao = (EnumsSistema.EmocaoEnum)valor;
+            refeicao.Emocoes.Add((EnumsSistema.EmocaoEnum)valor);
 
             Assert.That(Mensagens(refeicao), Does.Contain("Selecione como estava se sentindo."));
         }
@@ -489,9 +513,50 @@ namespace Conscientia.Tests
         public void Refeicao_TipoFomeInexistente_DeveRetornarErro(int valor)
         {
             var refeicao = CriarRefeicaoValida();
-            refeicao.TipoFome = (EnumsSistema.TipoFomeEnum)valor;
+            refeicao.TiposFome.Add((EnumsSistema.TipoFomeEnum)valor);
 
             Assert.That(Mensagens(refeicao), Does.Contain("Selecione o tipo de fome."));
+        }
+
+        [Test]
+        public void Refeicao_SemEmocoes_DeveRetornarErro()
+        {
+            var refeicao = CriarRefeicaoValida();
+            refeicao.Emocoes.Clear();
+
+            Assert.That(Mensagens(refeicao), Does.Contain("Selecione como estava se sentindo."));
+        }
+
+        [Test]
+        public void Refeicao_SemTiposFome_DeveRetornarErro()
+        {
+            var refeicao = CriarRefeicaoValida();
+            refeicao.TiposFome.Clear();
+
+            Assert.That(Mensagens(refeicao), Does.Contain("Selecione o tipo de fome."));
+        }
+
+        [Test]
+        public void Refeicao_EmocoesETiposFomeNulos_DeveRetornarErro()
+        {
+            var refeicao = CriarRefeicaoValida();
+            refeicao.Emocoes = null!;
+            refeicao.TiposFome = null!;
+
+            var mensagens = Mensagens(refeicao);
+
+            Assert.That(mensagens, Does.Contain("Selecione como estava se sentindo."));
+            Assert.That(mensagens, Does.Contain("Selecione o tipo de fome."));
+        }
+
+        [Test]
+        public void Refeicao_VariasEmocoesETiposFome_NaoDeveRetornarErro()
+        {
+            var refeicao = CriarRefeicaoValida();
+            refeicao.Emocoes = new List<EnumsSistema.EmocaoEnum> { EnumsSistema.EmocaoEnum.Ansiedade, EnumsSistema.EmocaoEnum.Culpa, EnumsSistema.EmocaoEnum.Tristeza };
+            refeicao.TiposFome = new List<EnumsSistema.TipoFomeEnum> { EnumsSistema.TipoFomeEnum.Coracao, EnumsSistema.TipoFomeEnum.Olhos };
+
+            Assert.That(Validar(refeicao), Is.Empty);
         }
 
         [Test]
@@ -546,8 +611,8 @@ namespace Conscientia.Tests
                 nameof(CriarRefeicaoDiarioModel.OQueComi),
                 nameof(CriarRefeicaoDiarioModel.FomeInicio),
                 nameof(CriarRefeicaoDiarioModel.SaciedadeFim),
-                nameof(CriarRefeicaoDiarioModel.Emocao),
-                nameof(CriarRefeicaoDiarioModel.TipoFome),
+                nameof(CriarRefeicaoDiarioModel.Emocoes),
+                nameof(CriarRefeicaoDiarioModel.TiposFome),
                 nameof(CriarRefeicaoDiarioModel.SentimentoApos)
             }));
         }
